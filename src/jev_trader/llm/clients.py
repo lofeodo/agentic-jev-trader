@@ -22,9 +22,8 @@ Choices the spec leaves to the build:
   same way for both and the wait is long enough for Z.ai (whose client gives up after about 1.5
   seconds). Retried: lost connections, timeouts, and what a provider asks to be retried (408,
   409, 429 and server errors), and a refusal. Any other refusal of the request fails at once.
-- The cap on calls at once holds within one program (a sim's job): one GLM sim runs at a time,
-  and may use all of Z.ai's 4. A sim asks about up to five assets at the same time, so a fifth
-  call waits; its wait counts toward its latency and its selection's 60 seconds.
+- The cap on calls at once holds within one program (a sim's job). GLM's is 5, one call for each
+  asset a step can ask about at the same time, so no call of a sim waits for its turn.
 - When the provider names no model in its reply, the call records the model the setting names.
 - A failed call's figures ride on `LlmFailed`, but the stopped step's records are not written,
   as with Jev: its stop reason and error are on the sim's row.

@@ -53,9 +53,10 @@ service = "zai"
 key_variable = "ZAI_API_KEY"
 retries = 3
 first_retry_wait_seconds = 0.5
-# Z.ai refuses a fifth request at once (its "too many requests" answer: HTTP 429, error 1302), and its quick retries are too
-# short to outlast four slow calls: code holds its own calls to 4.
-most_in_flight = 4
+# One call for each of a step's five assets. Z.ai's account page gives this model 50 requests at
+# once (read by the developer on 2026-11-30). An earlier burst of 8 on the account had 4 refused
+# ("too many requests": HTTP 429, error 1302), which quick retries may not outlast.
+most_in_flight = 5
 dollars_per_million_tokens_in = 0.15
 # Caching is automatic on Z.ai, with no switch; whether it covers this model is settled by the
 # GLM practice sim. Writing to the cache is not priced apart.
