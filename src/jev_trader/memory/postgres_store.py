@@ -18,10 +18,14 @@ for the same things again and again: the sim's row and the asset's snapshot on e
 same closed trades for each pattern's track record. What a lookup reads at a step cannot change
 during that step (a step's own records are written after its decisions), so each answer is kept:
 
-- the sim's row (its dataset and settings, fixed when the sim is made) for as long as the
-  store lives;
-- a snapshot (a published dataset's, never changed) among the last `_SNAPSHOTS_KEPT` read;
-- every other read with its sim and step, until the sim's lookups move to another step.
+- a snapshot (a published dataset's, never changed; its step is part of its name) among the
+  last `_SNAPSHOTS_KEPT` read;
+- every other read, the sim's row included, with its sim and step, until the sim's lookups move
+  to another step, which reads them again.
+
+The agent looks at a step's assets side by side, so the same read can be asked for twice at
+once: the first reads, the others wait and get its answer. All reads take turns anyway, on the
+one connection.
 
 Answers are handed out as kept; callers only read them.
 """
@@ -79,14 +83,13 @@ _POSITION_COLUMNS = (
 # A step's lookups read one snapshot per asset looked at; 256 holds several steps of every asset
 # in a dataset, a few hundred kilobytes.
 _SNAPSHOTS_KEPT = 256
-_MISSING = object()
 
 
 class PostgresMemoryStore:
     def __init__(self, connection):
         self.con = connection
-        self._lock = threading.Lock()  # guards the kept answers below
-        self._sims: dict[int, dict] = {}
+        # Guards the kept answers below, and is held while a read that will be kept is made.
+        self._lock = threading.Lock()
         self._snapshots: OrderedDict[tuple, dict] = OrderedDict()
         # Per sim: the step its lookups are at, and what they have read at it.
         self._steps: dict[int, tuple[int, dict[Hashable, object]]] = {}
@@ -100,32 +103,29 @@ class PostgresMemoryStore:
             return [dict(zip(names, row, strict=True)) for row in cur.fetchall()]
 
     def _once(self, sim: int, step: int, key: Hashable, read: Callable[[], object]):
-        """`read()`'s answer, read only the first time `key` is asked at `step`."""
+        """`read()`'s answer, read only the first time `key` is asked at `step`; asked again
+        while it is being read, waits for it."""
         with self._lock:
             held = self._steps.get(sim)
             if held is None or held[0] != step:
                 held = (step, {})
                 self._steps[sim] = held
-            found = held[1].get(key, _MISSING)
-        if found is _MISSING:
-            found = read()
-            with self._lock:
-                held[1][key] = found
-        return found
+            if key not in held[1]:
+                held[1][key] = read()
+            return held[1][key]
 
-    def sim(self, sim_id: int) -> dict:
-        with self._lock:
-            found = self._sims.get(sim_id)
-        if found is None:
-            rows = self._rows(
-                "SELECT dataset, settings FROM sim.sims WHERE id = %s", [sim_id]
-            )
-            if not rows:
-                raise UnknownSim(sim_id)
-            found = rows[0]
-            with self._lock:
-                self._sims[sim_id] = found
-        return found
+    def sim(self, sim_id: int, step: int | None = None) -> dict:
+        if step is None:
+            return self._sim(sim_id)
+        return self._once(sim_id, step, "sim", lambda: self._sim(sim_id))
+
+    def _sim(self, sim_id: int) -> dict:
+        rows = self._rows(
+            "SELECT dataset, settings FROM sim.sims WHERE id = %s", [sim_id]
+        )
+        if not rows:
+            raise UnknownSim(sim_id)
+        return rows[0]
 
     def snapshot(self, dataset: int, asset: str, step: int) -> dict:
         key = (dataset, asset, step)
@@ -134,20 +134,19 @@ class PostgresMemoryStore:
             if found is not None:
                 self._snapshots.move_to_end(key)
                 return found
-        rows = self._rows(
-            "SELECT a.asset_class, s.measurements, s.situation_text "
-            "FROM features.snapshots s "
-            "JOIN ref.assets a ON a.dataset = s.dataset AND a.masked_id = s.asset "
-            "WHERE s.dataset = %s AND s.asset = %s AND s.step = %s",
-            [dataset, asset, step],
-        )
-        if not rows:
-            raise NoSnapshot(f"{asset} has no snapshot at step {step}")
-        with self._lock:
+            rows = self._rows(
+                "SELECT a.asset_class, s.measurements, s.situation_text "
+                "FROM features.snapshots s "
+                "JOIN ref.assets a ON a.dataset = s.dataset AND a.masked_id = s.asset "
+                "WHERE s.dataset = %s AND s.asset = %s AND s.step = %s",
+                [dataset, asset, step],
+            )
+            if not rows:
+                raise NoSnapshot(f"{asset} has no snapshot at step {step}")
             self._snapshots[key] = rows[0]
             while len(self._snapshots) > _SNAPSHOTS_KEPT:
                 self._snapshots.popitem(last=False)
-        return rows[0]
+            return rows[0]
 
     @staticmethod
     def _filters(query: Query, current: dict) -> tuple[str, list]:

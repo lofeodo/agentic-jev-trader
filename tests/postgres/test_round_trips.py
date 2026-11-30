@@ -6,8 +6,10 @@ step read what does not change within the step (the sim's row, a snapshot, ...) 
 (`wire.Line`) counts connections and statements and, for the save, makes every answer late.
 """
 
+import threading
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 
 from jev_trader.memory.lookups import Lookups
 from jev_trader.memory.search import Filters
@@ -20,6 +22,15 @@ from tests.postgres.wire import Line
 # How late each answer arrives on the pretend line: about a trip to Montreal and back, made
 # long enough that one trip more or less is plain to see.
 DELAY = 0.3
+
+
+def counts(statements: list) -> dict[str, int]:
+    """How many of `statements` read the sim's row, and how many an asset's snapshot."""
+    texts = [text for text, _ in statements]
+    return {
+        "sim": sum("FROM sim.sims" in t for t in texts),
+        "snapshot": sum(t.startswith("SELECT a.asset_class, s.measure") for t in texts),
+    }
 
 
 def opened_through(line: Line, login: str):
@@ -111,3 +122,54 @@ def test_one_steps_memory_lookups_read_nothing_twice(
     assert later == Lookups(written.store).track_record(
         sim, LATER, "ASSET_01", "hammer", "long"
     )
+
+
+def test_lookups_made_at_the_same_time_read_nothing_twice(
+    sim_db, setup_login, made_up_dataset
+):
+    """The agent looks at a step's assets side by side, so their lookups arrive together: what
+    one is already reading, the others wait for."""
+    written = written_memory(sim_db, setup_login, made_up_dataset)
+    asked = [(a, p) for a in ("ASSET_01", "ASSET_02") for p in ("hammer", "doji")]
+    together = threading.Barrier(len(asked))
+    with Line(delay=DELAY) as line:
+        memory_db = opened_through(line, "memory")
+        lookups = Lookups(memory_db.memory_store())
+        lookups.store.sim(written.sim)  # the connection is open before the count starts
+        line.clear()
+
+        def look_up(asset, pattern):
+            together.wait(timeout=30)
+            return lookups.track_record(written.sim, NOW, asset, pattern, "long")
+
+        with ThreadPoolExecutor(len(asked)) as pool:
+            answers = list(pool.map(look_up, *zip(*asked)))
+        statements = list(line.statements)
+        memory_db.close()
+
+    assert counts(statements) == {"sim": 1, "snapshot": 2}  # a snapshot per asset
+    repeated = {s: n for s, n in Counter(statements).items() if n > 1}
+    assert repeated == {}, f"read more than once in one step: {repeated}"
+    stand_in = Lookups(written.store)
+    assert answers == [
+        stand_in.track_record(written.sim, NOW, asset, pattern, "long")
+        for asset, pattern in asked
+    ]
+
+
+def test_a_new_step_reads_the_sim_and_the_snapshot_again(
+    sim_db, setup_login, made_up_dataset
+):
+    sim = written_memory(sim_db, setup_login, made_up_dataset).sim
+    with Line() as line:
+        memory_db = opened_through(line, "memory")
+        lookups = Lookups(memory_db.memory_store())
+        lookups.track_record(sim, NOW, "ASSET_01", "hammer", "long")
+        line.clear()
+
+        lookups.track_record(sim, LATER, "ASSET_01", "hammer", "long")
+        lookups.track_record(sim, LATER, "ASSET_01", "doji", "long")
+        new_step = list(line.statements)
+        memory_db.close()
+
+    assert counts(new_step) == {"sim": 1, "snapshot": 1}
