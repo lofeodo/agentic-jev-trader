@@ -413,6 +413,13 @@ class Broker:
             if asset not in already_closing
         ]
 
+    def forced_close_waiting(self, asset: str) -> bool:
+        """Whether a forced close of `asset`'s position is waiting for its next bar."""
+        return any(
+            o.asset == asset and o.reason is ClosingReason.FORCED_CLOSE
+            for o in self._waiting
+        )
+
     def reduce(self, asset: str, units: float, step: int) -> int:
         """Close `units` of the open position, which stays open at a smaller size."""
         self._require_position(asset)

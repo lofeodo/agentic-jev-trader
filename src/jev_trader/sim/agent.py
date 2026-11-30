@@ -15,13 +15,15 @@ At each step, for each asset with a bar and no position:
 
 For each asset with an open position:
 
-1. At a stock's last bar of the session nothing is asked (an order decided there would only be
+1. When code is already closing the position (a forced close, or the sim's last step) nothing is
+   asked: tier 0.
+2. At a stock's last bar of the session nothing is asked (an order decided there would only be
    carried out the next morning): tier 0, and the position is held.
-2. At a stock's second-to-last bar, the end-of-session review runs with no position screen first,
+3. At a stock's second-to-last bar, the end-of-session review runs with no position screen first,
    so holding a stock overnight is always decided.
-3. Otherwise the position screen: is a review worth running? Below the cut-off the position is
+4. Otherwise the position screen: is a review worth running? Below the cut-off the position is
    held: tier 1.
-4. The position review (tier 2). Request 1: hold, close, reduce or add, asked as five shuffled
+5. The position review (tier 2). Request 1: hold, close, reduce or add, asked as five shuffled
    copies (add left out when nothing can be added), and whether the reason for opening it still
    holds (recorded only). The likeliest action wins. Close places the order; reduce and add ask
    how much in request 2, smallest first and largest first.
@@ -37,6 +39,7 @@ of its bars). A position's bars are counted from the one it was opened in, bar 0
 Choices the spec leaves to the build (appendix 4, "Not decided by any ticket"):
 
 - An asset with no typical move is not screened, since no candidate trade can be built for it.
+- Nothing is asked about a position at the sim's last step, where code closes it (ticket #255).
 - A position is looked at from the bar it was opened in (bar 0) on, like any open position.
 - A stock whose second-to-last bar is missing gets no end-of-session review that day.
 - The journal's reduce says what that part would have made at the last price when it was
@@ -63,7 +66,14 @@ import copy
 from collections.abc import Callable
 from typing import NamedTuple
 
-from jev_trader.broker import Bar, Broker, Direction, Position, StopPriceSettings
+from jev_trader.broker import (
+    Bar,
+    Broker,
+    ClosingReason,
+    Direction,
+    Position,
+    StopPriceSettings,
+)
 from jev_trader.jev.client import JevClient, JevReply
 from jev_trader.jev.full_evaluation import (
     NO_TRADE,
@@ -526,6 +536,10 @@ class _PositionAtStep(_AssetAtStep):
         self.position = self.broker.positions[self.asset]
         self.record = self.agent.position_record(self.position)
         self.bar_number = self.agent.bars_since(self.asset, self.position.step_opened)
+        closing = self._code_closing()
+        if closing is not None:
+            self._store_decision(str(closing))
+            return
         bars_left = self.snapshot.bars_left
         if bars_left == 0:  # a stock's last bar: only code acts on it
             self._store_decision(str(RiskLimit.SESSION_END))
@@ -546,6 +560,14 @@ class _PositionAtStep(_AssetAtStep):
                 return
         review, action = self._review(account, position)
         self._store_decision(None, screen, review, action)
+
+    def _code_closing(self) -> ClosingReason | None:
+        """Why code is already closing the position at this step, or None if it is not."""
+        if self.broker.forced_close_waiting(self.asset):
+            return ClosingReason.FORCED_CLOSE
+        if self.step == self.agent.last_step:
+            return ClosingReason.SIM_ENDED
+        return None
 
     def _position_view(self, end_of_session: bool) -> PositionView:
         p, broker = self.position, self.broker

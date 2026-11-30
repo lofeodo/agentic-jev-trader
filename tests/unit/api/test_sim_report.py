@@ -656,6 +656,31 @@ def test_what_kind_of_trader_it_is(sims, api):
     }
 
 
+def test_only_risk_limits_count_as_skips(sims, api):
+    sim = two_trades(sims)
+    skips = ((140, "session_end"), (141, "no_typical_move"), (142, "sim_ended"))
+    for step, why in skips:
+        sims.tables["MEMORY.DECISIONS"].append(
+            {
+                "ID": f"{sim}-{step}-ASSET_01",
+                "SIM": sim,
+                "FIRST_WRITTEN_BY": sim,
+                "DATASET": 7,
+                "ASSET": "ASSET_01",
+                "STEP": step,
+                "KIND": "screen",
+                "TIER": 0,
+                "SCREEN_ANSWER": None,
+                "SKIPPED_BECAUSE": why,
+                "ACTION": "nothing",
+            }
+        )
+
+    m = api.get(f"/sims/{sim}/measurements").json()
+
+    assert figure(m, "trader", "looks_skipped_by_a_limit")["sim"] == 1
+
+
 def test_the_trades_measurements_and_jev_s_confidence(sims, entries, api):
     holding = add_sim(sims, variant="buy_hold")
     sim = two_trades(sims)

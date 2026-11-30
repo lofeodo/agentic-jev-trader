@@ -51,7 +51,7 @@ from jev_trader.sim.store import ACTION_ENTRY, KIND_FULL_EVALUATION
 HOURS_PER_STEP = 0.25
 DAYS_PER_YEAR = 365
 # Reasons a look was ruled out that are not risk limits.
-NOT_A_LIMIT = frozenset({"no_typical_move"})
+NOT_A_LIMIT = frozenset({"no_typical_move", "sim_ended"})
 ENDINGS = {
     "jev": "Jev chose to close it",
     "stop_price": "Its stop price was reached",

@@ -184,6 +184,7 @@ const LIMITS: Record<string, string> = {
   daily_loss: "the daily loss limit was reached",
   session_end: "too close to the stock market's close",
   forced_close: "a forced close was waiting",
+  sim_ended: "the sim ended at this step",
 };
 
 // One decision in plain words: "Jev's screen: 31% worth a closer look; did nothing".
