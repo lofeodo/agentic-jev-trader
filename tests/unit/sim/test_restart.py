@@ -59,9 +59,9 @@ def test_a_restart_is_stored_as_a_notable_moment(market):
     sim_id = new_sim(store, market)
     store.kill_on_write(3)
     with pytest.raises(SimulatedKill):
-        run_sim(store, market, sim_id)
+        run_sim(store, market, sim_id, steps_per_write=1)
 
-    run_sim(store, market, sim_id)
+    run_sim(store, market, sim_id, steps_per_write=1)
 
     [event] = store.rows("SIM.SIM_EVENTS", sim_id)
     # Steps 97 and 98 were stored; step 99 was being written when the sim was killed.

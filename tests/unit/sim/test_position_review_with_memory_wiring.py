@@ -24,7 +24,6 @@ from tests.unit.sim.conftest import make_market
 from tests.unit.sim.test_agent_with_memory_wiring import sim_with_memory
 from tests.unit.sim.test_agent_without_memory import (
     CRYPTO,
-    fake_jev,
     first_position_screen_says_yes,
     opening_the_crypto,
     with_snapshots,
@@ -110,10 +109,11 @@ class OneReview:
         self.sim_id = sim_with_memory(self.store, self.market)
         self.sent: list = []
 
-    def run(self, llm=None, resumed=False):
-        """Run the sim, or resume it: then no screen says yes, so nothing new is opened."""
-        opening = fake_jev if resumed else opening_the_crypto
-        jev, self.sent = opening(position_screen=first_position_screen_says_yes)
+    def run(self, llm=None):
+        """Run the sim, or resume it, with Jev answering from the start."""
+        jev, self.sent = opening_the_crypto(
+            position_screen=first_position_screen_says_yes
+        )
         llm = llm or self.llm
         run_sim(
             self.store,
@@ -192,7 +192,8 @@ def test_the_third_failed_reply_in_a_review_stops_the_sim_and_it_can_resume():
     assert (sim["STATUS"], sim["STOP_REASON"]) == ("stopped", "LLM failed")
 
     resumed = ScriptedLlm(script=[answers(["E1"])], clock=FakeClock())
-    run.run(resumed, resumed=True)
+    # The day's steps were not saved yet, so the position is opened and reviewed again.
+    run.run(resumed)
 
     sim = run.store.sim(run.sim_id)
     assert (sim["STATUS"], sim["STOP_REASON"]) == ("finished", "finished")

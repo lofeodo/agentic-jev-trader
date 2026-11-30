@@ -71,9 +71,6 @@ from jev_trader.storage import LoginNotSet
 from jev_trader.storage.database import DATABASE, open_database
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-# Steps stored per write. The holding sim calls nothing paid, so a redone batch costs nothing;
-# the agent's sims will store one step per write.
-HOLDING_STEPS_PER_WRITE = 960  # ten days
 YES_SHARE_TO_STOP_AND_ASK = 0.30  # spec appendix 9, section 12
 
 
@@ -210,11 +207,6 @@ def selector_for(sim: dict) -> LlmSelector:
     )
 
 
-def default_steps_per_write(sim: dict) -> int:
-    """Many steps per write for the holding sim, which calls nothing paid; one otherwise."""
-    return HOLDING_STEPS_PER_WRITE if sim["VARIANT"] == "buy_hold" else 1
-
-
 def start_sim(args, store, market) -> int:
     first_step, last_step = steps_for(args, market)
     request = SimRequest(
@@ -281,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument(
             "--steps-per-write",
             type=int,
-            help=f"steps stored at once (default: {HOLDING_STEPS_PER_WRITE} for buy_hold, else 1)",
+            help="steps saved at once, for buy_hold only (default: a save once a sim day)",
         )
     args = parser.parse_args(argv)
 
@@ -335,8 +327,7 @@ def main(argv: list[str] | None = None) -> int:
                 store,
                 market,
                 sim_id,
-                steps_per_write=getattr(args, "steps_per_write", None)
-                or default_steps_per_write(sim),
+                steps_per_write=getattr(args, "steps_per_write", None),
                 report=lambda line: print(line, flush=True),
                 jev=jev,
                 lookups_at=lookups_at,
