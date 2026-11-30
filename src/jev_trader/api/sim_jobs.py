@@ -8,8 +8,9 @@
   sims share a repeat number, one more than the last measurement's on the same test period. The
   sim holding the five assets is made with the first sims on a stretch of days, and shared by
   every later sim on those days.
-- **Stop** kills the job at once, then marks the sim "stopped by hand". The half-done step is
-  thrown away and redone on resume. A job already gone (not responding) is simply marked.
+- **Stop** kills the job at once, then marks the sim "stopped by hand". The steps since its last
+  save, up to a sim day (14 for a build-up sim), are thrown away and redone on resume. A job
+  already gone (not responding) is simply marked.
 - **Resume** restarts a stopped or not responding sim from its last stored step, after making
   sure its old job is gone. A sim its spending cap stopped needs a new cap, above what it has
   spent and not able to take total spending past the ceiling.
@@ -339,14 +340,13 @@ class Jobs:
     def resume(self, sim_id: int, wanted: Resumption, at: datetime) -> None:
         sim = self._sim(sim_id)
         status = sim["STATUS"]
-        # Running but quiet, or running with its job gone (it died before storing anything).
-        if (
-            status == SimStatus.RUNNING
-            and not is_not_responding(sim, at, self.quiet_limit)
-            and self.launcher.is_running(sim.get("RUNNING_ON"))
+        # A running sim whose job cannot be checked may well be running: it waits for the limit.
+        if status == SimStatus.RUNNING and not is_not_responding(
+            sim, at, self.quiet_limit, self.has_ended
         ):
             raise _refuse(
-                "not_resumable", f"sim {sim_id} is still running: nothing to resume"
+                "not_resumable",
+                f"sim {sim_id} is still running, as far as can be told: nothing to resume",
             )
         if status not in (SimStatus.STOPPED, SimStatus.RUNNING):
             raise _refuse(
@@ -361,6 +361,18 @@ class Jobs:
             raise _from_checker(checker.Refused(refusals))
         self._kill(sim)  # a not responding sim's job may hang on
         self._launch(sim_id, at, new_cap)
+
+    def has_ended(self, sim: dict) -> bool:
+        """Whether the job of `sim`, a running sim's row as read a moment ago, has ended without
+        the sim's row saying so: not one that has since finished, or been resumed."""
+        running_on = sim.get("RUNNING_ON")
+        if not self.launcher.has_ended(running_on):
+            return False
+        latest = self._sim(sim["ID"])
+        return (
+            latest["STATUS"] == SimStatus.RUNNING
+            and latest.get("RUNNING_ON") == running_on
+        )
 
     def _new_cap(self, sim: dict, cap: float | None) -> dict:
         """The columns a resume sets for the cap: none, or the new cap once it is checked."""
@@ -417,13 +429,15 @@ class Jobs:
 
     def _launch(self, sim_id: int, at: datetime, columns: dict) -> None:
         """Mark the sim running, then start its job. The sim is marked first so that a job quick
-        to stop by itself is not marked running again afterwards."""
+        to stop by itself is not marked running again afterwards, and its old job's mark cleared,
+        so that the sim does not show as not responding before the new one is noted."""
         running = {
             "STATUS": str(SimStatus.RUNNING),
             "STOP_REASON": None,
             "FAILURE_REASON": None,
             "ENDED_AT": None,
             "STARTED_AT": at,
+            "RUNNING_ON": None,
             **columns,
         }
         before = self._sim(sim_id)

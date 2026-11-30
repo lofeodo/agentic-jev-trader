@@ -133,7 +133,7 @@ A free sim's second sim, asked for with the New trading sim form's tick box: the
 _Avoid_: Twin, pair, other side
 
 **Spending cap**:
-The amount of spending on Jev and LLM calls at which code stops a sim, once the current step has ended. It counts money paid for model calls, never trading losses. A sim stopped by its spending cap can be resumed under a new one.
+The amount of spending on Jev and LLM calls at which code stops a sim, once the current step has ended. It counts money paid for model calls, never trading losses. When a sim is killed, stopped by hand or stopped by a failing model, the calls it paid for since its last save are not counted. A sim stopped by its spending cap can be resumed under a new one.
 _Avoid_: Call budget, run budget, dollar cap
 
 **Spending ceiling**:
@@ -141,11 +141,11 @@ The most real money the whole project may pay for Jev and LLM calls, US$75 in ve
 _Avoid_: Budget, limit (unqualified), total cap
 
 **Not responding**:
-How the web app shows a sim that is recorded as in progress but has stored nothing for a set time, 7 minutes in version 1, usually because its program has died. It can be resumed from its last stored step.
+How the web app shows a sim that is recorded as running but whose program has ended, or that has stored nothing for a set time, 20 minutes in version 1. It can be resumed from its last stored step.
 _Avoid_: Stalled, hung, crashed, dead
 
 **Last completed step**:
-The last step whose records a sim has stored. Everything a step stores is written at once with it, so a sim stopped partway resumes from the step after it. A write goes through only if the last completed step still reads what the writer last saw, which keeps two copies of one sim from both writing a step.
+The last step whose records a sim has stored. Everything the steps since the last save produced is written at once with it, so a sim stopped partway resumes from the step after it. A write goes through only if the last completed step still reads what the writer last saw, which keeps two copies of one sim from both writing a step.
 _Avoid_: Checkpoint, cursor, progress (for the stored step)
 
 **Variant**:

@@ -43,7 +43,7 @@ from jev_trader.memory.search import (
     feature_weights,
     merge,
 )
-from jev_trader.memory.store import MemoryStore
+from jev_trader.memory.store import MemoryStore, PositionKey, position_key
 from jev_trader.memory.track_record import TrackRecord, track_record
 from jev_trader.sim.store import KIND_POSITION_REVIEW
 
@@ -112,7 +112,7 @@ class Lookups:
             _check("position_direction", position_direction or "", DIRECTIONS)
         elif filters.standing != "any":
             raise NotAllowed("standing is only for a position review.")
-        row = self.store.sim(sim)
+        row = self.store.sim(sim, step)
         settings = SearchSettings.of_sim(row["SETTINGS"])
         current = self.store.snapshot(row["DATASET"], asset, step)
         query = Query(
@@ -153,7 +153,7 @@ class Lookups:
     def read(self, sim: int, step: int, episode_ids: Sequence[str]) -> Episodes:
         if not 1 <= len(episode_ids) <= MOST_READ:
             raise NotAllowed(f"episode_ids must hold 1 to {MOST_READ} IDs.")
-        settings = self.store.sim(sim)["SETTINGS"]
+        settings = self.store.sim(sim, step)["SETTINGS"]
         found = self._episodes(
             sim, step, list(episode_ids), journals=True, settings=settings
         )
@@ -176,11 +176,11 @@ class Lookups:
                     else built.position_of(outcomes[r["ID"]])
                 )
                 if p is not None:
-                    positions[r["ID"]] = p
-        by_position: dict[int, list[dict]] = {p: [] for p in positions.values()}
+                    positions[r["ID"]] = PositionKey(r["FIRST_WRITTEN_BY"], p)
+        by_position: dict[PositionKey, list[dict]] = {p: [] for p in positions.values()}
         if by_position:
             for p in self.store.position_rows(sim, step, list(by_position)):
-                by_position[p["POSITION"]].append(p)
+                by_position[position_key(p)].append(p)
         return {
             r["ID"]: built.build(
                 r,
@@ -195,7 +195,7 @@ class Lookups:
         self, sim: int, step: int, asset: str, pattern: str, direction: str
     ) -> TrackRecord:
         _check("direction", direction, DIRECTIONS)
-        row = self.store.sim(sim)
+        row = self.store.sim(sim, step)
         settings = (row["SETTINGS"] or {}).get("track_record") or {}
         low, high = volume_cut_offs(row["SETTINGS"])
         current = self.store.snapshot(row["DATASET"], asset, step)

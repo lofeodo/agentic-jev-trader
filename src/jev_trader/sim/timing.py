@@ -18,8 +18,8 @@ Choices the spec leaves to the build:
 - Time when calls for several assets are under way at once is shared equally between them: one
   second of two Jev calls side by side is one second of Jev; of a Jev call beside a lookup, half
   a second each.
-- A step's time runs from the start of its work to the end of its write. A sim that stores many
-  steps at once (the holding sim) has its write in the step it happens at.
+- A step's time runs from the start of its work to the end of its write. A save of many
+  steps at once is in the step it happens at.
 - What a sim reads once before its first step (its bars, its settings, a copy of memory) is in
   no step. Snapshots are read a day at a time, inside the step that first needs them.
 """

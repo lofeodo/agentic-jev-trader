@@ -29,7 +29,7 @@ from jev_trader.risk import load_risk_profile
 from jev_trader.sim.__main__ import screen_report
 from jev_trader.sim.agent import AgentWithoutMemory
 from jev_trader.sim.market import InMemoryMarket, Snapshot
-from jev_trader.sim.runner import SimRequest, create_sim, run_sim
+from jev_trader.sim.runner import SaveRule, SimRequest, create_sim, run_sim
 from jev_trader.sim.store import InMemorySimStore, SimulatedKill
 
 DATASET = 7
@@ -672,7 +672,15 @@ def test_every_open_stock_position_gets_an_end_of_session_review(stock_market):
     assert len([b for b in sent if "position_screen" in b["questions"]]) == 23
 
 
-def test_a_sim_killed_after_a_reduce_resumes_with_the_same_journal(screening_market):
+@pytest.fixture
+def saved_at_every_step(monkeypatch):
+    """A save at every step, so that a one-day sim has a save mid-day to resume from."""
+    monkeypatch.setattr(SaveRule, "due", lambda *_, **__: True)
+
+
+def test_a_sim_killed_after_a_reduce_resumes_with_the_same_journal(
+    screening_market, saved_at_every_step
+):
     def reducing_once():
         return opening_the_crypto(
             position_screen=lambda n: 0.9 if n == 2 else 0.3, action={"reduce": 1.0}
@@ -752,7 +760,7 @@ def test_the_order_of_jevs_options_comes_from_the_random_seed(screening_market):
 
 
 def test_a_sim_killed_with_positions_open_resumes_to_the_same_records(
-    screening_market,
+    screening_market, saved_at_every_step
 ):
     def opening_trades():
         # Only the first screen says yes: the crypto opens at step 98, and the stock's screens
@@ -920,7 +928,8 @@ def test_a_call_failing_after_three_retries_stops_the_sim_and_it_can_resume(
     sim = store.sim(sim_id)
     assert (sim["STATUS"], sim["STOP_REASON"]) == ("stopped", "Jev failed")
     assert "429" in sim["FAILURE_REASON"]
-    assert sim["LAST_COMPLETED_STEP"] == 97
+    # Lost like in a crash: the day's steps were not saved yet, the first included.
+    assert sim["LAST_COMPLETED_STEP"] is None
     assert len(sent) == 5
 
     working_jev, _ = fake_jev()

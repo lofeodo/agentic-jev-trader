@@ -49,6 +49,9 @@ class StandInLauncher:
     def is_running(self, running_on):
         return running_on in self.running
 
+    def has_ended(self, running_on):
+        return running_on is not None and running_on not in self.running
+
     def stop(self, running_on):
         if running_on not in self.running:
             return False

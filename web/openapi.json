@@ -5272,7 +5272,7 @@
     },
     "/sims/{sim_id}/stop": {
       "post": {
-        "description": "Kill the sim's job at once and mark it stopped by hand. Its half-done step is redone\non resume.",
+        "description": "Kill the sim's job at once and mark it stopped by hand. The steps since its last\nsave, up to a sim day (14 for a build-up sim), are redone on resume.",
         "operationId": "stopSim",
         "parameters": [
           {

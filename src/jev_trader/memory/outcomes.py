@@ -168,6 +168,13 @@ class Outcomes:
             rows += self._closed(trade, fills)
         return rows, self._completed()
 
+    def is_complete(self, decision_id: str) -> bool:
+        """Whether every outcome a watched episode needs is in: memory may show it, with whatever
+        else is learned of it. Ask only of an episode that was watched: one no longer waiting
+        counts as complete."""
+        episode = self._waiting.get(decision_id)
+        return episode is None or episode.get("complete") is not None
+
     # What each event teaches
 
     def _bar(self, episode: dict, step: int, close: float, last_of_day: bool):

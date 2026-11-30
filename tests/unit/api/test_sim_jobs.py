@@ -412,3 +412,89 @@ def test_the_most_a_cap_can_be_is_rounded_down_to_the_cent(api, sims):
     refused = api.post(f"/sims/{sim_id}/resume", json={"spending_cap_usd": 9.00})
 
     assert "$4.00 or less" in refused.json()["refusals"][0]["message"]
+
+
+# Running, or not responding
+
+
+def shown(api, sim_id):
+    """Whether each page that shows the sim's status says it is not responding."""
+    pages = [api.get(f"/sims/{sim_id}").json(), api.get(f"/sims/{sim_id}/live").json()]
+    assert [p["in_progress"] for p in pages] == [not p["not_responding"] for p in pages]
+    return {p["not_responding"] for p in pages}
+
+
+def test_a_sim_whose_job_has_ended_is_not_responding_at_once_and_resumes(
+    api, sims, launcher
+):
+    sim_id = started(api)
+    assert shown(api, sim_id) == {False}
+
+    launcher.running.clear()  # it died
+
+    assert shown(api, sim_id) == {True}
+    assert api.post(f"/sims/{sim_id}/resume", json={}).status_code == 202
+    assert launcher.started == [sim_id, sim_id]
+    assert shown(api, sim_id) == {False}
+
+
+def test_the_list_shows_a_sim_whose_job_has_ended_as_not_responding(
+    api, sims, launcher
+):
+    sim_id = started(api)
+    sims.sims[sim_id]["VARIANT"] = "memory_off"  # the holding sim is not listed
+    launcher.running.clear()
+
+    [line] = api.get("/sims").json()["sims"]
+
+    assert line["not_responding"] is True
+
+
+@pytest.mark.parametrize("mark", [None, "pid 4000000", "job sim-12-a1b2c3"])
+def test_a_sim_whose_job_cannot_be_checked_is_taken_for_running_until_the_backstop(
+    api, sims, launcher, mark
+):
+    sim_id = started(api)
+    launcher.has_ended = lambda running_on: False
+    sims.update(sim_id, RUNNING_ON=mark, STARTED_AT=NOW - timedelta(minutes=6))
+
+    assert shown(api, sim_id) == {False}
+    assert api.post(f"/sims/{sim_id}/resume", json={}).status_code == 409
+    assert launcher.started == [sim_id]
+
+    sims.update(sim_id, STARTED_AT=NOW - timedelta(minutes=8))
+
+    assert shown(api, sim_id) == {True}
+    assert api.post(f"/sims/{sim_id}/resume", json={}).status_code == 202
+
+
+def test_a_resumed_sim_is_not_taken_for_its_old_job_while_the_new_one_starts(
+    api, sims, launcher
+):
+    sim_id = started(api)
+    launcher.running.clear()
+    start, seen = launcher.start, []
+
+    def starting(sim_id):
+        seen.append(shown(api, sim_id))
+        return start(sim_id)
+
+    launcher.start = starting
+    api.post(f"/sims/{sim_id}/resume", json={})
+
+    assert seen == [{False}]
+
+
+def test_a_sim_that_finishes_as_it_is_looked_at_is_not_shown_as_not_responding(
+    api, sims, launcher
+):
+    """Its row is read while it runs; by the time its job is looked for, it has ended well."""
+    sim_id = started(api)
+
+    def finished_meanwhile(running_on):
+        sims.sims[sim_id]["STATUS"] = "finished"
+        return True
+
+    launcher.has_ended = finished_meanwhile
+
+    assert api.get(f"/sims/{sim_id}").json()["not_responding"] is False
