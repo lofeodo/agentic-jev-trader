@@ -16,9 +16,10 @@ write that marks it running (spec appendix 6, section 6). Then:
    decides; the broker checks the account. Steps where no asset has a bar are skipped.
 2. At the last step every position is closed at its asset's last close (ADR 0009).
 3. Everything the steps produced is stored when `SaveRule` says a save is due, with the sim's
-   last completed step and the saved account (`store.SimStore.write_steps`): once a sim day, and,
-   with memory, at once when memory may show more. The spending cap is checked at every step,
-   with the costs not saved yet; a sim it stops saves the steps it paid for.
+   last completed step and the saved account (`store.SimStore.write_steps`): once a sim day
+   (a build-up sim: every 14 days), and, with memory, at once when memory may show more. The
+   spending cap is checked at every step, with the costs not saved yet; a sim it stops saves the
+   steps it paid for.
 4. At the end the duplicate IDs are counted. None: the sim is finished. Any: it is failed.
 
 Each step reports its timing line, and the run the average of its steps (`timing.py`).
@@ -98,6 +99,8 @@ from jev_trader.sim.timing import Part, StepTime, StepTimer, average_line
 from jev_trader.sim.tracing import Tracing
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+# A build-up sim reads no memory, so saving less often changes nothing it knows or does.
+BUILD_UP_DAYS_PER_SAVE = 14
 
 
 class DuplicateRecords(Exception):
@@ -347,11 +350,12 @@ class SaveRule:
     """When a running sim saves (spec appendix 11, section 3): the one place that decides it.
 
     `due` is asked after each step, with the step after it (None at the sim's last step) and what
-    the steps since the last save produced. A save is due at the last step run of each sim day (a
-    day's last steps are skipped when no asset has a bar), the sim's last step included. With
-    memory, also at once when memory may show more: a decision's outcomes became known, or one
-    more price of a decision whose outcomes already were. The agent recalls its own decisions from
-    what is saved, so it recalls what it would have recalled saving every step.
+    the steps since the last save produced. A save is due at the last step run of each `days_per_save`
+    sim days (a day's last steps are skipped when no asset has a bar), the sim's last step included:
+    of each day, or for a build-up sim of the clock's days 1 to 14, 15 to 28 and so on. With memory,
+    also at once when memory may show more: a decision's outcomes became known, or one more price
+    of a decision whose outcomes already were. The agent recalls its own decisions from what is
+    saved, so it recalls what it would have recalled saving every step.
 
     `outcomes` is what the agent with memory waits to hear of its decisions (None without memory).
     `steps_per_write` replaces the rule by a count, for the holding sim.
@@ -359,13 +363,19 @@ class SaveRule:
 
     outcomes: Outcomes | None = None
     steps_per_write: int | None = None
+    days_per_save: int = 1
 
     def due(self, step: int, next_step: int | None, batch: StepBatch) -> bool:
         if next_step is None:
             return True
         if self.steps_per_write is not None:
             return batch.steps >= self.steps_per_write
-        return day_of(next_step) != day_of(step) or self._memory_shows_more(batch)
+        days_end = self._days_of(next_step) != self._days_of(step)
+        return days_end or self._memory_shows_more(batch)
+
+    def _days_of(self, step: int) -> int:
+        """Which stretch of `days_per_save` days the step belongs to."""
+        return (day_of(step) - 1) // self.days_per_save
 
     def _memory_shows_more(self, batch: StepBatch) -> bool:
         return self.outcomes is not None and any(
@@ -513,7 +523,12 @@ def run_sim(
         report(f"Sim {sim_id} starts from a copy of sim {memory_from}'s memory.")
     else:
         store.update(sim_id, **running)
-    save_rule = SaveRule(strategy.outcomes if with_memory else None, steps_per_write)
+    build_up = is_agent and sim["KIND"] == "build-up"
+    save_rule = SaveRule(
+        strategy.outcomes if with_memory else None,
+        steps_per_write,
+        BUILD_UP_DAYS_PER_SAVE if build_up else 1,
+    )
     batch = StepBatch()
     if last_completed is not None and start <= last_step:
         batch.rows["SIM.SIM_EVENTS"].append(

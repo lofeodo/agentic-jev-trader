@@ -121,7 +121,7 @@ A short sim in the development period, made to adjust how the agent behaves befo
 _Avoid_: Tuning run, calibration run, experiment, dry run
 
 **Build-up sim**:
-A sim in the development period whose purpose is to fill a memory with episodes and a scorecard. It trades as the `memory_off` variant does, reading no memory, and its results never count toward a conclusion.
+A sim in the development period whose purpose is to fill a memory with episodes and a scorecard. It trades as the `memory_off` variant does, reading no memory, and its results never count toward a conclusion. It saves every 14 sim days; other sims save at least once a sim day.
 _Avoid_: Build-up run, seeding run, training run, warm-up run
 
 **Free sim**:
