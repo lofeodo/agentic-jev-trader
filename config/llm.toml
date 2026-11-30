@@ -54,9 +54,8 @@ key_variable = "ZAI_API_KEY"
 retries = 3
 first_retry_wait_seconds = 0.5
 # Z.ai refuses a fifth request at once (its "too many requests" answer: HTTP 429, error 1302), and its quick retries are too
-# short to outlast four slow calls: code holds its own calls to 2, so two GLM sims side by side
-# stay inside 4.
-most_in_flight = 2
+# short to outlast four slow calls: code holds its own calls to 4.
+most_in_flight = 4
 dollars_per_million_tokens_in = 0.15
 # Caching is automatic on Z.ai, with no switch; whether it covers this model is settled by the
 # GLM practice sim. Writing to the cache is not priced apart.
