@@ -15,9 +15,10 @@ write that marks it running (spec appendix 6, section 6). Then:
    with a bar gets it, so orders waiting for it are carried out at its open; the strategy
    decides; the broker checks the account. Steps where no asset has a bar are skipped.
 2. At the last step every position is closed at its asset's last close (ADR 0009).
-3. Everything the steps produced is stored `steps_per_write` steps at a time, with the sim's last
-   completed step and the saved account (`store.SimStore.write_steps`). One step per write is the safe
-   default; the holding sim, which calls nothing paid, stores many at once.
+3. Everything the steps produced is stored when `SaveRule` says a save is due, with the sim's
+   last completed step and the saved account (`store.SimStore.write_steps`, one round trip).
+   Today that is every `steps_per_write` steps: one step per write is the safe default; the
+   holding sim, which calls nothing paid, stores many at once.
 4. At the end the duplicate IDs are counted. None: the sim is finished. Any: it is failed.
 
 Each step reports its timing line, and the run the average of its steps (`timing.py`).
@@ -337,6 +338,21 @@ class StepBatch:
         return {"SIM.ORDERS": list(self.orders.values()), **self.rows}
 
 
+@dataclass(frozen=True)
+class SaveRule:
+    """When a running sim saves (spec appendix 11, section 3): the one place that decides it.
+
+    `due` is asked after each step, with the step after it (None at the sim's last step) and
+    what the steps since the last save produced. A save is always due at the last step, so a
+    finished sim has stored everything. Today a save is due every `steps_per_write` steps.
+    """
+
+    steps_per_write: int = 1
+
+    def due(self, step: int, next_step: int | None, batch: StepBatch) -> bool:
+        return next_step is None or batch.steps >= self.steps_per_write
+
+
 def run_sim(
     store: SimStore,
     market: Market,
@@ -473,6 +489,7 @@ def run_sim(
         report(f"Sim {sim_id} starts from a copy of sim {memory_from}'s memory.")
     else:
         store.update(sim_id, **running)
+    save_rule = SaveRule(steps_per_write)
     batch = StepBatch()
     if last_completed is not None and start <= last_step:
         batch.rows["SIM.SIM_EVENTS"].append(
@@ -492,7 +509,8 @@ def run_sim(
             | ({first_step} if last_completed is None else set())
             | ({last_step} if start <= last_step else set())
         )
-        for step in steps:
+        for index, step in enumerate(steps):
+            next_step = steps[index + 1] if index + 1 < len(steps) else None
             timer.start()
             cap_reached = False
             with tracing.off():  # only a full evaluation opens a trace
@@ -507,7 +525,7 @@ def run_sim(
                     batch,
                 )
             previous = step
-            if batch.steps >= steps_per_write or step == last_step:
+            if save_rule.due(step, next_step, batch):
                 spent += sum(r["COST_USD"] for r in batch.rows["SIM.CALLS"])
                 cap_reached = cap is not None and spent >= cap and step != last_step
                 if cap_reached:
