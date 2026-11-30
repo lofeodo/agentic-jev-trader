@@ -59,8 +59,9 @@ class Launcher(Protocol):
     def has_ended(self, running_on: str | None) -> bool:
         """Whether the job noted by `running_on` is known to have ended. False while it runs,
         and for a job this launcher cannot check: no mark, a mark it cannot read (the other
-        launcher's, or one with no start time), or a cluster that does not answer. The mark of
-        another computer's program cannot be told from an ended one's. So not the opposite of `is_running`, which is also False for those."""
+        launcher's, or one with no start time), or a cluster that does not answer. So it is not
+        the opposite of `is_running`, which is also False for a job that cannot be checked. The
+        mark of another computer's program cannot be told from an ended one's."""
 
     def stop(self, running_on: str | None) -> bool:
         """Kill the job noted by `running_on` and wait until it is gone. Returns False, killing
@@ -394,7 +395,7 @@ class _ClusterJobs:
     def __init__(self, client):
         self._client = client
         # Until when (`time.monotonic`) `has_ended` does not ask a cluster that did not answer.
-        self._asked_again_at = 0.0
+        self._left_alone_until = 0.0
 
     @property
     def client(self):
@@ -481,7 +482,7 @@ class _ClusterJobs:
         """Whether the Job `name` is known to have ended or to be gone. Asked as pages refresh,
         so a cluster that cannot be asked (switched off, not set up) is no error here, and is
         left alone for a while, so that a page listing several sims waits for it once."""
-        if name is None or time.monotonic() < self._asked_again_at:
+        if name is None or time.monotonic() < self._left_alone_until:
             return False
         try:
             job = _or_none(
@@ -491,7 +492,7 @@ class _ClusterJobs:
                 _request_timeout=SECONDS_TO_ANSWER,
             )
         except (ApiException, k8s_config.ConfigException, HTTPError, OSError):
-            self._asked_again_at = time.monotonic() + SECONDS_LEFT_ALONE
+            self._left_alone_until = time.monotonic() + SECONDS_LEFT_ALONE
             return False
         return job is None or _is_over(job)
 

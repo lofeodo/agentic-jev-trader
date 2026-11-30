@@ -133,7 +133,7 @@ A free sim's second sim, asked for with the New trading sim form's tick box: the
 _Avoid_: Twin, pair, other side
 
 **Spending cap**:
-The amount of spending on Jev and LLM calls at which code stops a sim, once the current step has ended. It counts money paid for model calls, never trading losses. A sim stopped by its spending cap can be resumed under a new one.
+The amount of spending on Jev and LLM calls at which code stops a sim, once the current step has ended. It counts money paid for model calls, never trading losses. Calls a sim paid for since its last save are not counted when it is stopped before the next one. A sim stopped by its spending cap can be resumed under a new one.
 _Avoid_: Call budget, run budget, dollar cap
 
 **Spending ceiling**:
