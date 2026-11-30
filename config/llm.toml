@@ -19,7 +19,6 @@ default_model = "claude-haiku-5-5"
 #   long each time (0.5, 1, 2 seconds). A call still failing after these stops the sim ("LLM
 #   failed"); it can be resumed. A refusal (the provider's safety filter declining) counts as a
 #   failed try.
-# - most_in_flight: the most calls this program has waiting on the provider at once.
 # - Prices in US dollars per million tokens (a token is a small piece of text, about three
 #   quarters of a word). Estimates until the first practice sim measures
 #   them: at $0.10 per million read and $0.50 per million written, a call reading 3,000 tokens and
@@ -53,10 +52,8 @@ service = "zai"
 key_variable = "ZAI_API_KEY"
 retries = 3
 first_retry_wait_seconds = 0.5
-# One call for each of a step's five assets. Z.ai's account page gives this model 50 requests at
-# once; bursts of 5, 10 and 25 on 2026-11-30 all went through (an earlier one, in issue #43, had 4
-# of 8 refused: HTTP 429, error 1302).
-most_in_flight = 5
+# No limit of ours on calls at once. Z.ai's account page gives this model 50; bursts of 5, 10 and
+# 25 on 2026-11-30 all went through, and a step makes at most five (one per asset).
 dollars_per_million_tokens_in = 0.15
 # Caching is automatic on Z.ai, with no switch; whether it covers this model is settled by the
 # GLM practice sim. Writing to the cache is not priced apart.
