@@ -14,6 +14,7 @@ Choices the spec leaves to the build (appendix 4, "Not decided by any ticket"):
 """
 
 import json
+import threading
 import time
 import tomllib
 from dataclasses import dataclass
@@ -107,7 +108,9 @@ class JevClient:
         backoff_seconds: float = _BACKOFF_SECONDS,
     ):
         self.settings = settings
-        self._attempts = 0
+        # The call's attempts so far, per thread: calls for different assets run at the
+        # same time.
+        self._call = threading.local()
         http_client = httpx2.Client(
             timeout=DEFAULT_TIMEOUT,
             transport=transport,
@@ -128,7 +131,7 @@ class JevClient:
             raise
 
     def _count_attempt(self, _request: httpx2.Request) -> None:
-        self._attempts += 1
+        self._call.attempts += 1
 
     def ask(self, request: JevRequest) -> JevReply:
         estimated = len(request.background) / self.settings.characters_per_token
@@ -137,7 +140,7 @@ class JevClient:
                 f"the background is about {estimated:,.0f} tokens, above the cap of "
                 f"{self.settings.background_token_cap:,}"
             )
-        self._attempts = 0
+        self._call.attempts = 0
         began = time.monotonic()
         try:
             response = self._client.system_one(
@@ -145,7 +148,7 @@ class JevClient:
             )
         except TypeSafeError as error:
             raise JevFailed(
-                f"Jev failed after {max(0, self._attempts - 1)} retries: "
+                f"Jev failed after {max(0, self._call.attempts - 1)} retries: "
                 f"{type(error).__name__}: {error}"
             ) from error
         latency = time.monotonic() - began
@@ -158,7 +161,7 @@ class JevClient:
             tokens_out=response.usage.output_tokens,
             cost_usd=billed * self.settings.dollars_per_million_tokens_read / 1e6,
             latency_seconds=latency,
-            retries=self._attempts - 1,
+            retries=self._call.attempts - 1,
         )
 
     def close(self) -> None:

@@ -2,6 +2,7 @@
 database, Jev, LLM, memory lookups and the rest."""
 
 import re
+import threading
 
 import pytest
 
@@ -9,7 +10,7 @@ from jev_trader.llm.selection import StandInSelector
 from jev_trader.sim.runner import SimRequest, create_sim, run_sim
 from jev_trader.sim.store import InMemorySimStore
 from jev_trader.sim.timing import Part, StepTimer, average_line
-from tests.unit.sim.conftest import make_market
+from tests.unit.sim.conftest import CRYPTO, make_market
 from tests.unit.sim.test_agent_with_memory_wiring import (
     PAST,
     fake_memory,
@@ -21,12 +22,14 @@ from tests.unit.sim.test_agent_without_memory import fake_jev, practice, with_sn
 class FakeClock:
     def __init__(self):
         self.now = 0.0
+        self._lock = threading.Lock()
 
     def __call__(self) -> float:
         return self.now
 
     def wait(self, seconds: float) -> None:
-        self.now += seconds
+        with self._lock:
+            self.now += seconds
 
 
 class Slow:
@@ -231,8 +234,8 @@ def test_the_agents_steps_count_each_call_to_jev_toward_jev():
 
 
 def test_memorys_lookups_inside_the_llms_selection_count_toward_memory():
-
-    market = with_snapshots(make_market())
+    # One asset, so no two calls are under way at once to share the time between.
+    market = with_snapshots(make_market(assets=(CRYPTO,)))
     store = InMemorySimStore()
     clock = FakeClock()
     jev, _ = fake_jev(lambda n: 0.9)
