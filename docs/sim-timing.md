@@ -21,7 +21,8 @@ sim 201's memory (`--first-step 9409`, and `--memory-from 201` for the runs with
 The command's `Seconds a step` (setup included): 4.46 for sim 603, 7.02 for sim 701, 0.18 for sim
 768, 0.86 for sim 801. Cost: $0.017 for sim 603, $0.033 for sim 701, $0.016 for sim 768, $0.034
 for sim 801. LangSmith tracing was on for all four (`LANGSMITH_TRACING=true` in `.env`); its time
-is in "rest", 0.00 s a step. The memory server reads Snowflake too, so on Snowflake its 1.94 s is mostly database time on the server's side.
+is in "rest", 0.00 s a step. The memory server reads Snowflake too, so on Snowflake its 1.94 s is
+mostly database time on the server's side.
 
 Sim 768's database time is in two steps: 1.14 s at the first (the run's first reads, not broken
 down) and 1.50 s at the last, the day's one save; the other 94 steps show 0.00. The spec assumed
