@@ -18,8 +18,8 @@ position screen is built.
 
 `--memory-from SIM` (on `practice` and `start`) starts the agent with memory from a copy of a
 finished sim's memory: on `practice`, the rehearsal's later sims start from the small memory its
-first sim left. A sim with memory given none starts from the base memory, the latest finished
-build-up sim's. The copy is made when the sim's job first marks it running. Only practice sims of
+first sim left, with the LLM `--model` names (by default, the default model). A sim with
+memory given none starts from the base memory, the latest finished build-up sim's. The copy is made when the sim's job first marks it running. Only practice sims of
 the agent are built so far. The agent with memory also calls the LLM (its key in `.env`: the
 provider's `key_variable` in `config/llm.toml`), which costs money, and reads memory through the
 memory server, which must be running on the same database first (`python -m jev_trader.memory
@@ -110,6 +110,7 @@ def start_practice(args, store, market) -> int:
             last_step=last_step,
             spending_cap=args.spending_cap,
             memory_from=args.memory_from,
+            model=args.model,
         ),
     )
     sim = store.sim(sim_id)
@@ -259,6 +260,11 @@ def main(argv: list[str] | None = None) -> int:
         type=float,
         help="raise this sim's cap above the usual practice cap, in US dollars",
     )
+    practice.add_argument(
+        "--model",
+        help="the LLM a sim with memory uses, such as glm-5.3-flash (default: "
+        "`default_model` in config/llm.toml); needs --memory-from",
+    )
     practice.add_argument("--database", default=DATABASE)
     for command in (start, practice):
         command.add_argument(
@@ -277,6 +283,8 @@ def main(argv: list[str] | None = None) -> int:
             help="steps saved at once, for buy_hold only (default: a save once a sim day)",
         )
     args = parser.parse_args(argv)
+    if args.command == "practice" and args.model and args.memory_from is None:
+        practice.error("--model needs --memory-from: without memory no LLM is called")
 
     load_dotenv(REPO_ROOT / ".env")
     try:
