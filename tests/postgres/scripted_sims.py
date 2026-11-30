@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 from jev_trader.broker import Bar
-from jev_trader.dataset.snapshots import EMBEDDING_SIZE
 from jev_trader.jev.client import JevReply
 from jev_trader.llm.selection import Selection
 from jev_trader.llm.wording import prompt_version
@@ -26,7 +25,7 @@ from jev_trader.sim.market import InMemoryMarket, Snapshot
 from jev_trader.sim.postgres_store import PostgresSimStore
 from jev_trader.sim.runner import SimRequest, plan_sim, run_sim
 from jev_trader.sim.spending import load_spending_settings
-from tests.postgres.helpers import insert, records
+from tests.postgres.helpers import records
 from tests.unit.memory.conftest import MadeUpMemory, vector
 from tests.unit.sim.conftest import (
     CRYPTO,
@@ -276,36 +275,6 @@ def made_up_market(asset: str = CRYPTO) -> tuple[InMemoryMarket, MadeUpMemory]:
         market.datasets, {DATASET: {asset: bars}}, {DATASET: snapshots}, PLAYBOOK
     )
     return in_memory, measured
-
-
-def write_snapshots(measured: MadeUpMemory, con) -> None:
-    """The crypto's snapshots into the tables the memory lookups read, through `con` (the setup
-    login)."""
-    insert(
-        con,
-        "REF.ASSETS",
-        [{"DATASET": DATASET, "MASKED_ID": CRYPTO, "ASSET_CLASS": "crypto"}],
-    )
-    insert(
-        con,
-        "FEATURES.SNAPSHOTS",
-        [
-            {
-                "DATASET": DATASET,
-                "ASSET": asset,
-                "STEP": step,
-                "MEASUREMENTS": s["MEASUREMENTS"],
-                "FEATURE_VECTOR": s["FEATURE_VECTOR"],
-                "SITUATION_TEXT": s["SITUATION_TEXT"],
-                "EMBEDDING": [
-                    *s["EMBEDDING"],
-                    *[0.0] * (EMBEDDING_SIZE - len(s["EMBEDDING"])),
-                ],
-            }
-            for (_, asset, step), s in measured.store.snapshots.items()
-        ],
-    )
-    insert(con, "FEATURES.PATTERNS", measured.store.patterns)
 
 
 def scripted_sim(

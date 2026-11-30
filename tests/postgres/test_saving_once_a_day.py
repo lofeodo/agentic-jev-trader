@@ -14,6 +14,7 @@ from jev_trader.jev.client import JevFailed
 from jev_trader.llm.clients import LlmFailed
 from jev_trader.sim.runner import SaveRule
 from tests.postgres.helpers import database, env_through
+from tests.postgres.made_up_memory import write
 from tests.postgres.scripted_sims import (
     CLOSE,
     HOLD,
@@ -23,7 +24,6 @@ from tests.postgres.scripted_sims import (
     comparable,
     made_up_market,
     scripted_sim,
-    write_snapshots,
 )
 from tests.postgres.wire import Line
 from tests.unit.sim.conftest import STOCK
@@ -41,7 +41,7 @@ TWO_TRADES = {97: LONG, 100: CLOSE, 150: NO_TRADE, 200: LONG, 205: CLOSE}
 def crypto(setup_login):
     """The made-up market's crypto, with the snapshots the memory lookups read written."""
     market, measured = made_up_market()
-    write_snapshots(measured, setup_login)
+    write(measured, setup_login)
     return market
 
 
