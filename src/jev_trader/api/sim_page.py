@@ -440,7 +440,7 @@ def _limit(settings: dict, name: str) -> float | None:
 def _holding_value_at(store: ApiStore, holding: dict | None, step: int) -> float | None:
     """Holding's account value at `step`, once holding has stored that far; else None.
 
-    Holding stores many steps per write, so it can be behind the sim it is compared with.
+    Holding may have saved less far, so it can be behind the sim it is compared with.
     """
     if holding is None:
         return None

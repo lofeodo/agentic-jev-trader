@@ -6,7 +6,8 @@
 
 `start` runs the holding sim over the dataset's steps after its warm-up, or over one test period
 with `--market "falling market"`, or over `--first-step` to `--last-step`. `resume` carries a sim
-on from its last completed step: one killed mid-step, stopped by hand, or failed.
+on from its last completed step: one killed, stopped by hand, or failed. The steps
+since its last save, up to a sim day, are run again.
 
 `practice` runs the agent without memory for at most one replayed day, under the practice cap
 (`practice_cap_usd` in `config/spending.toml`) or the higher `--spending-cap` given, from

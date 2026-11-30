@@ -12,7 +12,7 @@ process number and the time that process started. The API reads it back to find 
 after the API itself restarted. Windows reuses process numbers, so a process is taken for the
 job only if its start time matches too. A mark with no start time (`pid 1234`, written before
 start times were noted) cannot be confirmed, so it is never killed: such a job, if still alive,
-finds its sim stopped at its next write and ends there. A Job in the cluster is noted
+finds its sim stopped at its next save and ends there. A Job in the cluster is noted
 `job sim-12-a1b2c3`, its name. A mark does not name the computer: a program of another
 computer cannot be told from one of this computer that has ended.
 """
@@ -59,8 +59,8 @@ class Launcher(Protocol):
     def has_ended(self, running_on: str | None) -> bool:
         """Whether the job noted by `running_on` is known to have ended. False while it runs,
         and for a job this launcher cannot check: no mark, a mark it cannot read (the other
-        launcher's, or one with no start time), or a cluster that does not answer. So not the
-        opposite of `is_running`, which is also False for those."""
+        launcher's, or one with no start time), or a cluster that does not answer. The mark of
+        another computer's program cannot be told from an ended one's. So not the opposite of `is_running`, which is also False for those."""
 
     def stop(self, running_on: str | None) -> bool:
         """Kill the job noted by `running_on` and wait until it is gone. Returns False, killing
@@ -301,6 +301,8 @@ SETTINGS_KEY = "settings.toml"
 JOB_MARK = "job "
 # How long a page's refresh waits for the cluster to say whether a Job has ended.
 SECONDS_TO_ANSWER = 2
+# How long a cluster that did not say is not asked again.
+SECONDS_LEFT_ALONE = 30
 # How often a stop looks whether the removed Job is gone yet.
 SECONDS_BETWEEN_LOOKS = 0.5
 
@@ -316,12 +318,17 @@ class _Cluster:
         except k8s_config.ConfigException:
             k8s_config.load_kube_config(context=KUBE_CONTEXT)
         self.batch, self.core = k8s.BatchV1Api(), k8s.CoreV1Api()
+        asked_once = k8s.Configuration.get_default_copy()
+        asked_once.retries = False
+        self.batch_once = k8s.BatchV1Api(k8s.ApiClient(asked_once))
 
     def create_namespaced_job(self, namespace, body, **options):
         return self.batch.create_namespaced_job(namespace, body, **options)
 
     def read_namespaced_job(self, name, namespace, **options):
-        return self.batch.read_namespaced_job(name, namespace, **options)
+        # A read with a time limit is asked once; others are tried up to 4 times.
+        batch = self.batch_once if "_request_timeout" in options else self.batch
+        return batch.read_namespaced_job(name, namespace, **options)
 
     def delete_namespaced_job(self, name, namespace, **options):
         return self.batch.delete_namespaced_job(name, namespace, **options)
@@ -357,7 +364,7 @@ def _in_image(command: list[str]) -> list[str]:
 
 
 def _or_none(read: Callable, *args, **options):
-    """What `read(*args)` answers, or None if the cluster has no such thing."""
+    """What `read(*args, **options)` answers, or None if the cluster has no such thing."""
     try:
         return read(*args, **options)
     except ApiException as error:
@@ -386,6 +393,8 @@ class _ClusterJobs:
 
     def __init__(self, client):
         self._client = client
+        # Until when (`time.monotonic`) `has_ended` does not ask a cluster that did not answer.
+        self._asked_again_at = 0.0
 
     @property
     def client(self):
@@ -470,8 +479,9 @@ class _ClusterJobs:
 
     def has_ended(self, name: str | None) -> bool:
         """Whether the Job `name` is known to have ended or to be gone. Asked as pages refresh,
-        so a cluster that cannot be asked (switched off, not set up) is no error here."""
-        if name is None:
+        so a cluster that cannot be asked (switched off, not set up) is no error here, and is
+        left alone for a while, so that a page listing several sims waits for it once."""
+        if name is None or time.monotonic() < self._asked_again_at:
             return False
         try:
             job = _or_none(
@@ -481,6 +491,7 @@ class _ClusterJobs:
                 _request_timeout=SECONDS_TO_ANSWER,
             )
         except (ApiException, k8s_config.ConfigException, HTTPError, OSError):
+            self._asked_again_at = time.monotonic() + SECONDS_LEFT_ALONE
             return False
         return job is None or _is_over(job)
 

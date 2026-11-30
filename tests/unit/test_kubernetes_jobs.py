@@ -371,11 +371,16 @@ def test_a_removed_job_has_ended(launcher):
 def test_a_job_the_cluster_cannot_tell_of_is_not_taken_for_ended(launcher, cluster):
     mark = launcher.start(12)
 
-    def no_answer(*_, **__):
+    asked = []
+
+    def no_answer(name, *_, **__):
+        asked.append(name)
         raise ConnectionError("the cluster is switched off")
 
     cluster.read_namespaced_job = no_answer
 
     assert not launcher.has_ended(mark)
+    assert not launcher.has_ended(mark)
+    assert len(asked) == 1  # it did not answer, so it is left alone for a while
     assert not launcher.has_ended("pid 1234 started 1764000000.25")
     assert not launcher.has_ended(None)

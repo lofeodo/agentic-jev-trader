@@ -141,11 +141,11 @@ The most real money the whole project may pay for Jev and LLM calls, US$75 in ve
 _Avoid_: Budget, limit (unqualified), total cap
 
 **Not responding**:
-How the web app shows a sim that is recorded as running but whose program has ended, or that has stored nothing for a set time, 20 minutes in version 1: the backstop for a program that is frozen or that the API cannot check. It can be resumed from its last stored step.
+How the web app shows a sim that is recorded as running but whose program has ended, or that has stored nothing for a set time, 20 minutes in version 1. It can be resumed from its last stored step.
 _Avoid_: Stalled, hung, crashed, dead
 
 **Last completed step**:
-The last step whose records a sim has stored. A sim saves once a sim day, and one with memory also when a decision's outcomes, or a late price of one, become known; everything the steps since the last save produced is written at once with it, so a sim stopped partway resumes from the step after it. A write goes through only if the last completed step still reads what the writer last saw, which keeps two copies of one sim from both writing a step.
+The last step whose records a sim has stored. Everything the steps since the last save produced is written at once with it, so a sim stopped partway resumes from the step after it. A write goes through only if the last completed step still reads what the writer last saw, which keeps two copies of one sim from both writing a step.
 _Avoid_: Checkpoint, cursor, progress (for the stored step)
 
 **Variant**:

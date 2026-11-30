@@ -11,7 +11,7 @@ ceiling_usd = 75.0
 most_sims_in_progress = 4
 
 # Every sim's spending cap is its cost estimate times this: an estimate of $3.00 gives a cap of
-# $4.50. Code stops a sim once its recorded spending reaches its cap.
+# $4.50. Code stops a sim once its spending reaches its cap.
 cap_times_estimate = 1.5
 
 # A practice sim's cap, unless the developer raises it for that one sim.

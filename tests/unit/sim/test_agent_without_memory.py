@@ -596,8 +596,7 @@ def test_every_open_stock_position_gets_an_end_of_session_review(stock_market):
 
 @pytest.fixture
 def saved_at_every_step(monkeypatch):
-    """A save at every step, so the sim resumes mid-day, as one with memory can (it also saves
-    when a decision's outcomes become known)."""
+    """A save at every step, so that a one-day sim has a save mid-day to resume from."""
     monkeypatch.setattr(SaveRule, "due", lambda *_, **__: True)
 
 

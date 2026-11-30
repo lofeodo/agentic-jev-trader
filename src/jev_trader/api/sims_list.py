@@ -120,7 +120,7 @@ def stretch(sim: dict) -> tuple:
 def _holding_at_same_moment(sim: dict, holding: dict[tuple, dict]) -> int | None:
     """The holding sim to compare with, if it has stored the step this sim has reached.
 
-    A holding sim stores many steps per write, so it can be behind a sim on the same days.
+    A holding sim may have saved less far, so it can be behind a sim on the same days.
     """
     found = holding.get(stretch(sim))
     if (
