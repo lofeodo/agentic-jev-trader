@@ -145,7 +145,7 @@ def create_app(
 ) -> FastAPI:
     """`moment_window_steps`: how many steps either side of a moment count as "around then".
 
-    `launcher` starts and kills the sims' jobs, `builds` the dataset builds' (both as the
+    `launcher` starts, checks and kills the sims' jobs, `builds` the dataset builds' (both as the
     `JOB_LAUNCHER` setting says). `in_cluster`: it runs in the kind cluster and answers the
     cluster's callers too (module docstring)."""
     app = FastAPI(title="Jev trader API", version="1")
@@ -191,7 +191,7 @@ def create_app(
 
     @app.get("/sims", operation_id="listSims")
     def list_sims() -> SimsList:
-        return sims_list(store, clock(), not_responding_after)
+        return sims_list(store, clock(), not_responding_after, jobs.has_ended)
 
     # A sim, a trade or a decision that doesn't exist: the same "not found" for each.
     for missing_kind, what in (
@@ -210,7 +210,9 @@ def create_app(
 
     @app.get("/sims/{sim_id}", operation_id="simHeader")
     def sim_header(sim_id: int) -> SimHeader:
-        return sim_page.header(store, sim_id, clock(), not_responding_after)
+        return sim_page.header(
+            store, sim_id, clock(), not_responding_after, jobs.has_ended
+        )
 
     @app.get("/sims/{sim_id}/chart", operation_id="simChart")
     def sim_chart(sim_id: int) -> Chart:
@@ -222,7 +224,9 @@ def create_app(
 
         `after_step`: the last step the page has chart points for; only later ones are sent.
         """
-        return sim_page.live(store, sim_id, clock(), not_responding_after, after_step)
+        return sim_page.live(
+            store, sim_id, clock(), not_responding_after, after_step, jobs.has_ended
+        )
 
     @app.get("/sims/{sim_id}/moment", operation_id="simMoment")
     def sim_moment(sim_id: int, at: datetime) -> Moment:
@@ -339,7 +343,9 @@ def create_app(
         """Kill the sim's job at once and mark it stopped by hand. The steps since its last
         save, up to a sim day, are redone on resume."""
         jobs.stop(sim_id, clock())
-        return sim_page.header(store, sim_id, clock(), not_responding_after)
+        return sim_page.header(
+            store, sim_id, clock(), not_responding_after, jobs.has_ended
+        )
 
     @app.post(
         "/sims/{sim_id}/resume",
@@ -351,7 +357,9 @@ def create_app(
         """Start a stopped or not responding sim again from its last stored step. A sim stopped
         by its spending cap needs a new cap."""
         jobs.resume(sim_id, wanted, clock())
-        return sim_page.header(store, sim_id, clock(), not_responding_after)
+        return sim_page.header(
+            store, sim_id, clock(), not_responding_after, jobs.has_ended
+        )
 
     @app.exception_handler(DatasetNotFound)
     def no_such_dataset(request: Request, missing: DatasetNotFound):

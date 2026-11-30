@@ -43,7 +43,7 @@ from jev_trader.memory.search import (
     feature_weights,
     merge,
 )
-from jev_trader.memory.store import MemoryStore
+from jev_trader.memory.store import MemoryStore, PositionKey, position_key
 from jev_trader.memory.track_record import TrackRecord, track_record
 from jev_trader.sim.store import KIND_POSITION_REVIEW
 
@@ -176,11 +176,11 @@ class Lookups:
                     else built.position_of(outcomes[r["ID"]])
                 )
                 if p is not None:
-                    positions[r["ID"]] = p
-        by_position: dict[int, list[dict]] = {p: [] for p in positions.values()}
+                    positions[r["ID"]] = PositionKey(r["FIRST_WRITTEN_BY"], p)
+        by_position: dict[PositionKey, list[dict]] = {p: [] for p in positions.values()}
         if by_position:
             for p in self.store.position_rows(sim, step, list(by_position)):
-                by_position[p["POSITION"]].append(p)
+                by_position[position_key(p)].append(p)
         return {
             r["ID"]: built.build(
                 r,

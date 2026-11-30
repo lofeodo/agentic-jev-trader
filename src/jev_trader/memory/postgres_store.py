@@ -36,7 +36,7 @@ from collections.abc import Callable, Hashable, Sequence
 
 from jev_trader.dataset.situation_text import PATTERN_WINDOW_STEPS
 from jev_trader.memory.search import FULL_EVALUATION, Candidate, Query
-from jev_trader.memory.store import NoSnapshot, UnknownSim
+from jev_trader.memory.store import NoSnapshot, PositionKey, UnknownSim
 
 # The one rule, for the episodes read through `d`: of this sim's memory, decided before now,
 # with every outcome known by now. Its three `%s` are the sim, the step and the step.
@@ -58,6 +58,7 @@ _TRADED = (
 _DECISION_COLUMNS = (
     "id",
     "sim",
+    "first_written_by",
     "dataset",
     "asset",
     "step",
@@ -73,6 +74,7 @@ _DECISION_COLUMNS = (
     "outcomes_known_from",
 )
 _POSITION_COLUMNS = (
+    "first_written_by",
     "step",
     "action",
     "reduce_share",
@@ -277,7 +279,7 @@ class PostgresMemoryStore:
         )
 
     def position_rows(
-        self, sim: int, step: int, positions: Sequence[int]
+        self, sim: int, step: int, positions: Sequence[PositionKey]
     ) -> list[dict]:
         if not positions:
             return []
@@ -288,8 +290,9 @@ class PostgresMemoryStore:
             lambda: self._rows(
                 f"SELECT {', '.join(_POSITION_COLUMNS)} FROM memory.decisions "
                 "WHERE sim = %s AND kind IN ('position_screen', 'position_review') "
-                "AND step < %s AND position = ANY(%s)",
-                [sim, step, list(positions)],
+                "AND step < %s AND (first_written_by, position) IN "
+                "(SELECT * FROM unnest(%s::bigint[], %s::bigint[]))",
+                [sim, step, *map(list, zip(*positions, strict=True))],
             ),
         )
 

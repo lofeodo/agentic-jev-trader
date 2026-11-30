@@ -171,3 +171,30 @@ def test_a_build_job_is_started_on_its_settings_file_and_killed_by_dataset(
 def test_a_build_the_api_never_started_has_no_job_and_no_settings(builds):
     assert builds.settings_text(4) is None
     assert builds.stop(4) is False
+
+
+# Whether a job is known to have ended
+
+
+def test_a_job_is_known_to_have_ended_once_it_has(launcher):
+    mark = launcher.start(12)
+    assert not launcher.has_ended(mark)
+
+    launcher.stop(mark)
+
+    assert launcher.has_ended(mark)
+
+
+def test_a_job_whose_process_number_names_another_program_has_ended(launcher):
+    mark = launcher.start(12)
+    pid, started = pid_of(mark), float(mark.split()[3])
+
+    assert launcher.has_ended(f"pid {pid} started {started - 3600}")
+
+
+@pytest.mark.parametrize(
+    "mark", [None, "", "pid 4000000", "job sim-12-a1b2c3", "pid x started y"]
+)
+def test_a_job_that_cannot_be_checked_is_not_taken_for_ended(launcher, mark):
+    assert not launcher.has_ended(mark)
+    assert not launcher.is_running(mark)

@@ -162,6 +162,46 @@ def test_a_sim_with_memory_recalls_what_it_would_have_recalled_saving_every_step
     assert len(once_a_day.saves) < 192 / 2
 
 
+def test_an_episode_of_a_copied_memory_shows_its_own_trade_whenever_the_sim_saves(
+    sim_db, memory_db, crypto, monkeypatch
+):
+    """Two sims' trades share a position number, since each sim numbers its own from 1: the
+    copied trade's story, asked for while the new trade is open, holds none of its steps."""
+    earlier = scripted_sim(
+        sim_db.connection,
+        crypto,
+        {97: LONG, 100: HOLD, 105: CLOSE},
+        97,
+        FIRST_DAY_ENDS,
+    )
+    earlier.run()
+
+    def starting_from_it():
+        sim = scripted_sim(
+            sim_db.connection,
+            crypto,
+            {193: LONG, 200: HOLD, 210: CLOSE},
+            193,
+            SECOND_DAY_ENDS,
+            memory_db,
+            memory_from=earlier.sim_id,
+        )
+        sim.run()
+        return sim
+
+    once_a_day = starting_from_it()
+    saves_every_step(monkeypatch)
+    every_step = starting_from_it()
+
+    for sim in (once_a_day, every_step):
+        [read] = [r for r in sim.recalled if (r.step, r.asked) == (200, "read")]
+        copied = read.shown["episodes"]
+        assert copied, "the review at 200 recalls the earlier sim's reviews"
+        # One step for each bar the earlier trade was open and looked at: 98 to 105.
+        assert [len(episode["journal"]) for episode in copied] == [8] * len(copied)
+    assert once_a_day.recalled == every_step.recalled
+
+
 def test_a_one_day_sim_hardly_waits_for_a_far_away_database(sim_db, crypto):
     """Every answer reaches the sim 0.1 seconds late. One save in the day's 96 steps is about
     0.001 seconds of waiting a step; a save at every step would be 0.1."""

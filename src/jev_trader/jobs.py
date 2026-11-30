@@ -13,7 +13,8 @@ after the API itself restarted. Windows reuses process numbers, so a process is 
 job only if its start time matches too. A mark with no start time (`pid 1234`, written before
 start times were noted) cannot be confirmed, so it is never killed: such a job, if still alive,
 finds its sim stopped at its next write and ends there. A Job in the cluster is noted
-`job sim-12-a1b2c3`, its name.
+`job sim-12-a1b2c3`, its name. A mark does not name the computer: a program of another
+computer cannot be told from one of this computer that has ended.
 """
 
 import os
@@ -29,6 +30,7 @@ import psutil
 from kubernetes import client as k8s
 from kubernetes import config as k8s_config
 from kubernetes.client import ApiException
+from urllib3.exceptions import HTTPError
 
 from jev_trader.storage.database import DATABASE
 
@@ -54,6 +56,12 @@ class Launcher(Protocol):
     def is_running(self, running_on: str | None) -> bool:
         """Whether the job noted by `running_on` is still running."""
 
+    def has_ended(self, running_on: str | None) -> bool:
+        """Whether the job noted by `running_on` is known to have ended. False while it runs,
+        and for a job this launcher cannot check: no mark, a mark it cannot read (the other
+        launcher's, or one with no start time), or a cluster that does not answer. So not the
+        opposite of `is_running`, which is also False for those."""
+
     def stop(self, running_on: str | None) -> bool:
         """Kill the job noted by `running_on` and wait until it is gone. Returns False, killing
         nothing, if no such job is running (gone already, or the number now names another program).
@@ -69,6 +77,30 @@ def this_process() -> str:
 
 def _mark(process: psutil.Process) -> str:
     return f"pid {process.pid} started {process.create_time()!r}"
+
+
+def _process_noted(running_on: str | None) -> tuple[int, float] | None:
+    """The process number and start time a mark notes; None if it does not note both."""
+    match (running_on or "").split():
+        case ["pid", pid, "started", started]:
+            try:
+                return int(pid), float(started)
+            except ValueError:
+                return None
+    return None
+
+
+def _live_process(pid: int, started: float) -> psutil.Process | None:
+    """The process of that number and start time, or None if it has ended. Raises `psutil.Error`
+    if it cannot be looked at."""
+    try:
+        process = psutil.Process(pid)
+        if process.status() == psutil.STATUS_ZOMBIE:
+            return None
+        same = abs(process.create_time() - started) < SAME_START
+    except (psutil.NoSuchProcess, ValueError):
+        return None
+    return process if same else None
 
 
 def sim_job_command(sim_id: int, database: str) -> list[str]:
@@ -142,24 +174,25 @@ class LocalLauncher:
     @staticmethod
     def find(running_on: str | None) -> psutil.Process | None:
         """The process `running_on` names, if it is still running and is that job."""
-        if not running_on or not running_on.startswith("pid "):
+        noted = _process_noted(running_on)
+        if noted is None:
             return None
-        words = running_on.split()
         try:
-            process = psutil.Process(int(words[1]))
-            if process.status() == psutil.STATUS_ZOMBIE:
-                return None
-            same = (
-                len(words) >= 4
-                and words[2] == "started"
-                and abs(process.create_time() - float(words[3])) < SAME_START
-            )
-        except (ValueError, IndexError, psutil.Error):
+            return _live_process(*noted)
+        except psutil.Error:
             return None
-        return process if same else None
 
     def is_running(self, running_on: str | None) -> bool:
         return self.find(running_on) is not None
+
+    def has_ended(self, running_on: str | None) -> bool:
+        noted = _process_noted(running_on)
+        if noted is None:
+            return False
+        try:
+            return _live_process(*noted) is None
+        except psutil.Error:
+            return False  # it is there, but may not be looked at
 
     def stop(self, running_on: str | None) -> bool:
         process = self.find(running_on)
@@ -266,6 +299,8 @@ SETTINGS_DIR = "/settings"
 SETTINGS_KEY = "settings.toml"
 # How a Job's mark on a sim's row begins: `job sim-12-a1b2c3`.
 JOB_MARK = "job "
+# How long a page's refresh waits for the cluster to say whether a Job has ended.
+SECONDS_TO_ANSWER = 2
 # How often a stop looks whether the removed Job is gone yet.
 SECONDS_BETWEEN_LOOKS = 0.5
 
@@ -321,14 +356,22 @@ def _in_image(command: list[str]) -> list[str]:
     return ["python", *command[1:]]
 
 
-def _or_none(read: Callable, *args):
+def _or_none(read: Callable, *args, **options):
     """What `read(*args)` answers, or None if the cluster has no such thing."""
     try:
-        return read(*args)
+        return read(*args, **options)
     except ApiException as error:
         if error.status == 404:
             return None
         raise
+
+
+def _is_over(job) -> bool:
+    """Whether a Job's program has ended (complete or failed)."""
+    conditions = (job.status and job.status.conditions) or []
+    return any(
+        c.type in ("Complete", "Failed") and c.status == "True" for c in conditions
+    )
 
 
 class _ClusterJobs:
@@ -423,12 +466,23 @@ class _ClusterJobs:
         if name is None:
             return False
         job = _or_none(self.client.read_namespaced_job, name, NAMESPACE)
-        if job is None:
+        return job is not None and not _is_over(job)
+
+    def has_ended(self, name: str | None) -> bool:
+        """Whether the Job `name` is known to have ended or to be gone. Asked as pages refresh,
+        so a cluster that cannot be asked (switched off, not set up) is no error here."""
+        if name is None:
             return False
-        conditions = (job.status and job.status.conditions) or []
-        return not any(
-            c.type in ("Complete", "Failed") and c.status == "True" for c in conditions
-        )
+        try:
+            job = _or_none(
+                self.client.read_namespaced_job,
+                name,
+                NAMESPACE,
+                _request_timeout=SECONDS_TO_ANSWER,
+            )
+        except (ApiException, k8s_config.ConfigException, HTTPError, OSError):
+            return False
+        return job is None or _is_over(job)
 
     def stop(self, name: str | None) -> bool:
         """Remove the running Job `name` and its pod, and wait until both are gone. A Job
@@ -492,6 +546,9 @@ class KubernetesLauncher:
 
     def is_running(self, running_on: str | None) -> bool:
         return self.jobs.is_running(_job_name(running_on))
+
+    def has_ended(self, running_on: str | None) -> bool:
+        return self.jobs.has_ended(_job_name(running_on))
 
     def stop(self, running_on: str | None) -> bool:
         return self.jobs.stop(_job_name(running_on))

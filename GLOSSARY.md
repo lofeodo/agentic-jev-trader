@@ -141,7 +141,7 @@ The most real money the whole project may pay for Jev and LLM calls, US$75 in ve
 _Avoid_: Budget, limit (unqualified), total cap
 
 **Not responding**:
-How the web app shows a sim that is recorded as in progress but has stored nothing for a set time, 7 minutes in version 1, usually because its program has died. It can be resumed from its last stored step.
+How the web app shows a sim that is recorded as running but whose program has ended, or that has stored nothing for a set time, 20 minutes in version 1: the backstop for a program that is frozen or that the API cannot check. It can be resumed from its last stored step.
 _Avoid_: Stalled, hung, crashed, dead
 
 **Last completed step**:
