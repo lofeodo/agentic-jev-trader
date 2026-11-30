@@ -230,7 +230,7 @@ def position_decision_row(
     action: str = ACTION_NOTHING,
 ) -> dict:
     """One open position looked at, at one step. Tier 0: code alone (a stock's last bar of the
-    session). Tier 1: Jev answered the position screen.
+    session, or code is already closing the position). Tier 1: Jev answered the position screen.
 
     Tier 2: a position review ran, after a yes or as an end-of-session review (with no position
     screen, so no screen answer). Its record is the episode: the position's standing, Jev's

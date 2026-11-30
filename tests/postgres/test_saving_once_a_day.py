@@ -1,5 +1,6 @@
 """When an agent's sim saves (spec appendix 11, section 3; appendix 6, section 6): once a sim day,
-at the day's last step, and, with memory, at once when a decision's outcomes become known.
+at the day's last step, and, with memory, at once when a decision's outcomes become known, or one
+more price of a decision whose outcomes already were. A build-up sim's longer wait is not tested.
 
 Scripted sims (`scripted_sims.py`) on the local Postgres. A sim day is 96 steps: steps 97 to 192,
 then 193 to 288. That a save is one trip and all or nothing, and that a step's lookups read nothing
@@ -27,8 +28,6 @@ from tests.postgres.scripted_sims import (
 )
 from tests.postgres.wire import Line
 from tests.unit.sim.conftest import STOCK
-
-pytestmark = pytest.mark.dormant
 
 # The last steps of the sim's two days.
 FIRST_DAY_ENDS, SECOND_DAY_ENDS = 192, 288

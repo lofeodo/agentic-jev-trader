@@ -8,8 +8,8 @@ prompt caching on; `"openai:..."` is `ChatOpenAI` pointed at Z.ai's address, wit
 `reasoning_effort` low. The key is read from the variable the block names and passed to the
 model.
 
-`LlmClient.call` makes one call: it offers the tools (never forcing one), holds calls to the
-provider's most at once, retries, and measures the call (`LlmCall`) the way Jev's calls are
+`LlmClient.call` makes one call: it offers the tools (never forcing one), retries, and measures
+the call (`LlmCall`) the way Jev's calls are
 measured. A call still failing after its retries raises `LlmFailed`, which stops the sim; the
 error carries the failed call's figures so it can be recorded too.
 
@@ -22,15 +22,14 @@ Choices the spec leaves to the build:
   same way for both and the wait is long enough for Z.ai (whose client gives up after about 1.5
   seconds). Retried: lost connections, timeouts, and what a provider asks to be retried (408,
   409, 429 and server errors), and a refusal. Any other refusal of the request fails at once.
-- The cap on calls at once holds within one program (a sim's job). Two GLM sims stay inside
-  Z.ai's 4 as long as each makes one call at a time, which is the tool loop's to keep.
+- No limit on calls at once, for either provider: a sim makes at most one for each asset a step
+  asks about, five in all.
 - When the provider names no model in its reply, the call records the model the setting names.
 - A failed call's figures ride on `LlmFailed`, but the stopped step's records are not written,
   as with Jev: its stop reason and error are on the sim's row.
 """
 
 import os
-import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -122,18 +121,6 @@ def chat_model(
     )
 
 
-_in_flight: dict[str, threading.BoundedSemaphore] = {}
-_in_flight_lock = threading.Lock()
-
-
-def _gate(model: str, most: int | None) -> threading.BoundedSemaphore | None:
-    """The one gate per model that holds this program's calls to `most` at once."""
-    if most is None:
-        return None
-    with _in_flight_lock:
-        return _in_flight.setdefault(model, threading.BoundedSemaphore(most))
-
-
 class LlmClient:
     """Calls to the model `settings` names, or to `model` when given (a fake in tests).
 
@@ -153,7 +140,6 @@ class LlmClient:
         self.calling = calling or load_call_settings(settings.provider)
         self.model = model or chat_model(settings, self.calling)
         self._now, self._sleep = now, sleep
-        self._gate = _gate(settings.model, self.calling.most_in_flight)
 
     def call(self, messages: Sequence[BaseMessage], tools: Sequence = ()) -> LlmReply:
         """One call: `messages` sent with `tools` on offer, none forced.
@@ -177,11 +163,7 @@ class LlmClient:
                 retries += 1
 
     def _invoke(self, runnable, messages: list[BaseMessage]) -> AIMessage:
-        if self._gate is None:
-            message = runnable.invoke(messages)
-        else:
-            with self._gate:
-                message = runnable.invoke(messages)
+        message = runnable.invoke(messages)
         metadata = message.response_metadata or {}
         reasons = (
             metadata.get("normalized_finish_reason"),

@@ -333,7 +333,9 @@ class DecisionLine(BaseModel):
     screen_answer: (
         float | None
     )  # Jev's probability that a closer look is worth it, 0 to 1
-    skipped_because: str | None  # the limit that meant no trade could open
+    skipped_because: (
+        str | None
+    )  # why nothing was asked: a limit, or code was closing it
     action: str  # what was done: "nothing" for now
 
 

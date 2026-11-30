@@ -7,6 +7,7 @@ Prices sit at 100 and the typical move is $0.50, so the stop prices are 0.5%, 1%
 """
 
 import json
+import threading
 from dataclasses import replace
 
 import httpx2
@@ -16,6 +17,8 @@ from jev_trader.broker import (
     AssetClass,
     Bar,
     Broker,
+    ClosingReason,
+    Direction,
     load_stop_price_settings,
     load_trading_costs,
 )
@@ -98,6 +101,7 @@ def fake_jev(
     the reduce share and the add size by option name. "Does the reason still hold?" gets 0.8.
     """
     sent = []
+    one_at_a_time = threading.Lock()  # calls come from several threads
     pick = pick or {"no_trade": 1.0}
     size = size or {"size_40_percent": 1.0}
     action = action or {"hold": 1.0}
@@ -122,6 +126,10 @@ def fake_jev(
         return size
 
     def handler(request):
+        with one_at_a_time:
+            return answered(request)
+
+    def answered(request):
         body = json.loads(request.content)
         sent.append(body)
         result = answer(count("screen"))
@@ -416,14 +424,14 @@ def test_an_open_position_gets_a_position_screen_at_every_step(screening_market)
 
     decisions = crypto_decisions(store, sim_id)
     assert decisions[97]["KIND"] == "full_evaluation"
-    held = [decisions[step] for step in range(98, 193)]
+    held = [decisions[step] for step in range(98, 192)]  # not at the last step
     assert {(d["KIND"], d["TIER"], d["ACTION"]) for d in held} == {
         ("position_screen", 1, "nothing")
     }
     assert {d["SCREEN_ANSWER"] for d in held} == {0.3}
     assert {d["POSITION"] for d in held} != {None}
     screens = [b for b in sent if "position_screen" in b["questions"]]
-    assert len(screens) == 95
+    assert len(screens) == 94
     # Below the cut-off nothing more is asked: the position is held, and its journal says so.
     assert not any("action_1" in b["questions"] for b in sent)
     assert "opened 3 bars ago" in screens[3]["state"]
@@ -549,6 +557,76 @@ def test_a_review_that_adds_puts_in_jevs_size_with_the_same_stop_price(
     assert (add["KIND"], add["STATUS"]) == ("add", "carried out")
     later = [b["state"] for b in sent if "position_screen" in b["questions"]]
     assert "Since then: bar 0 add $1,999; bars 1 to 2 hold." in later[3]
+
+
+# A position code is already closing at the step: nothing is asked (ticket #255)
+
+
+@pytest.mark.parametrize(
+    ("last_step", "why"), [(192, "forced_close"), (100, "sim_ended")]
+)
+def test_nothing_is_asked_about_a_position_a_forced_close_is_closing(
+    screening_market, last_step, why
+):
+    jev, sent = fake_jev(position_screen=lambda n: 0.9, action={"close": 1.0})
+    costs, risk = load_trading_costs(), load_risk_profile()
+    broker = Broker(
+        cash=10_000.0,
+        asset_classes={CRYPTO: AssetClass.CRYPTO},
+        costs=costs,
+        stop_settings=load_stop_price_settings(),
+        risk=None,  # as in the recorded scenario: $38,000 held is beyond the limits
+    )
+    broker.last_prices[CRYPTO] = 100.0
+    broker.enter(CRYPTO, Direction.LONG, 38_000.0, stop_price=95.5, step=98)
+    broker.on_bar(CRYPTO, Bar(99, 100.0, 100.0, 100.0, 100.0))
+    broker.risk = risk
+    bar = Bar(100, 97.0, 97.0, 97.0, 97.0)
+    broker.on_bar(CRYPTO, bar)
+    assert broker.check_account(100) != []
+    agent = AgentWithoutMemory(
+        1,
+        DATASET,
+        last_step,
+        screening_market,
+        jev,
+        Reading(costs, risk),
+        load_stop_price_settings(),
+        random_seed=0,
+    )
+    agent.entry_decided(CRYPTO, screening_market.snapshots(DATASET, 98, 98)[98][CRYPTO])
+
+    rows = agent.on_step(100, broker, {CRYPTO: bar})
+
+    assert sent == []
+    [decision] = rows["MEMORY.DECISIONS"]
+    assert (decision["TIER"], decision["SKIPPED_BECAUSE"]) == (0, why)
+    assert decision["ACTION"] == "nothing"
+    assert decision["POSITION"] is not None
+    [order] = broker.waiting_orders  # the forced close alone, not a second close
+    assert order.reason is ClosingReason.FORCED_CLOSE
+
+
+def test_nothing_is_asked_about_an_open_position_at_the_sims_last_step(
+    screening_market,
+):
+    store = InMemorySimStore()
+    jev, _ = opening_the_crypto(
+        position_screen=lambda n: 0.9 if n == 95 else 0.3, action={"close": 1.0}
+    )
+    sim_id = practice(store, screening_market)
+
+    run_sim(store, screening_market, sim_id, jev=jev)
+
+    decisions = crypto_decisions(store, sim_id)
+    assert decisions[191]["TIER"] == 1
+    last = decisions[192]
+    assert (last["TIER"], last["SKIPPED_BECAUSE"]) == (0, "sim_ended")
+    assert last["POSITION"] is not None
+    asked = [r for r in store.rows("SIM.JEV_REQUESTS", sim_id) if r["STEP"] == 192]
+    assert not any(r["DECISION"] == last["ID"] for r in asked)
+    closes = [o for o in store.rows("SIM.ORDERS", sim_id) if o["KIND"] == "close"]
+    assert [o["REASON"] for o in closes] == ["sim_ended"]
 
 
 @pytest.fixture
@@ -745,10 +823,12 @@ def test_requests_and_answers_are_stored_word_for_word(screening_market):
     )
     assert len(rows) == SCREENS_ASKED
     assert {r["READING_VERSION"] for r in rows} == {version}
-    assert [opening + "\n\n" + r["BACKGROUND_AFTER_OPENING"] for r in rows] == [
-        body["state"] for body in sent
+    stored = [
+        (opening + "\n\n" + r["BACKGROUND_AFTER_OPENING"], r["QUESTIONS"]) for r in rows
     ]
-    assert [r["QUESTIONS"] for r in rows] == [body["questions"] for body in sent]
+    # A step's assets are asked about at the same time, so sent in either order.
+    received = [(body["state"], body["questions"]) for body in sent]
+    assert sorted(stored, key=str) == sorted(received, key=str)
     assert json.loads(rows[0]["ANSWER"])["answers"]["screen"]["noul"] == 0.3
 
 
@@ -830,7 +910,8 @@ def test_the_same_sim_sends_the_same_requests_every_time(screening_market):
         jev=second_jev,
     )
 
-    assert first == second
+    # A step's assets are asked about at the same time, so sent in either order.
+    assert sorted(first, key=str) == sorted(second, key=str)
 
 
 def test_a_call_failing_after_three_retries_stops_the_sim_and_it_can_resume(
@@ -914,8 +995,8 @@ def test_the_practice_sim_reports_its_full_evaluations_and_trades_opened(
 
 def test_the_practice_sim_reports_its_position_screens_and_reviews(screening_market):
     store = InMemorySimStore()
-    # The crypto opens at step 98 and is held to the end: 95 position screens, one in five yes
-    # (19). Screens: the crypto's one at step 97 (yes) and the stock's 24 (no).
+    # The crypto opens at step 98 and is held to the end: 94 position screens (none at the
+    # last step), one in five yes (18). Screens: the crypto's one at step 97 (yes) and the stock's 24 (no).
     jev, _ = opening_the_crypto(position_screen=lambda n: 0.9 if n % 5 == 0 else 0.3)
     sim_id = practice(store, screening_market)
     run_sim(store, screening_market, sim_id, jev=jev)
@@ -923,12 +1004,12 @@ def test_the_practice_sim_reports_its_position_screens_and_reviews(screening_mar
     lines = screen_report(store, store.sim(sim_id))
 
     assert lines[0] == "Screens: 25 asked, 1 said yes (4.0%)."
-    assert "Position screens: 95 asked, 19 said yes (20.0%)." in lines
+    assert "Position screens: 94 asked, 18 said yes (19.1%)." in lines
     assert (
-        "Position reviews: 19, 0 at the end of a session; closed 0, reduced 0, added 0."
+        "Position reviews: 18, 0 at the end of a session; closed 0, reduced 0, added 0."
         in (lines)
     )
-    # Together: 20 of 120, 16.7%, under the 30% rule.
+    # Together: 19 of 119, 16.0%, under the 30% rule.
     assert not any("30%" in line for line in lines)
 
 
@@ -936,7 +1017,7 @@ def test_the_30_percent_rule_counts_screens_and_position_screens_together(
     screening_market,
 ):
     store = InMemorySimStore()
-    # Screens 1 yes in 25 (4%), position screens 38 in 95 (40%): 39 in 120 together, 32.5%.
+    # Screens 1 yes in 25 (4%), position screens 37 in 94 (39%): 38 in 119 together, 31.9%.
     jev, _ = opening_the_crypto(position_screen=lambda n: 0.9 if n % 5 < 2 else 0.3)
     sim_id = practice(store, screening_market)
     run_sim(store, screening_market, sim_id, jev=jev)

@@ -8,9 +8,9 @@ calm market for a screen that says no, a sharp fall for a close, a fast rise for
 so on. Which path a scenario really took showed only once its answers were recorded: the position
 screen said no to most calm markets, so the scenarios behind a review lean on bigger moves.
 
-Two need no saved answers, since code alone acts, so their saved expected results alone let
-them run: the sim's last step at a stock's last bar of the session (where nothing is asked of a
-position), and the holding sim. At the stop price,
+Three need no saved answers, since code alone acts, so their saved expected results alone let
+them run: a forced close and the sim's last step (where nothing is asked of a position code is
+already closing), and the holding sim. At the stop price,
 code closes the position before the agent looks; the asset, now with no position, then goes
 through the screen as usual.
 
@@ -151,14 +151,13 @@ SCENARIOS = [
             # $38,000 held on a $10,000 account: a 3% fall leaves it worth less than a quarter
             # of what it holds.
             prices=MadeUpPrices(seed=19, swing=0.0005, last_moves=(-0.03,)),
-            memory=PAST_REVIEWS,
             position=_long(amount=38_000.0, steps_ago=2, stop_distance=WIDE_STOP),
         ),
     ),
     Scenario(
         name="sim_ends_everything_sold",
         path="everything is sold at the sim's last step",
-        # A stock at its session's last bar: nothing is asked, then the sim's end sells it.
+        # Nothing is asked of a position the sim's end is about to sell.
         inputs=MadeUpInputs(
             step=STOCK_LAST,
             asset_class=AssetClass.STOCK,

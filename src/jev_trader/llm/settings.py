@@ -4,7 +4,7 @@ provider saying how it is called (spec appendix 5, section 9).
 A sim's settings hold the setting as "provider:model" (`SETTINGS.llm.model`, read back by
 `jev_trader.api.llm_names`), made from the model the sim names and its provider in
 `config/llm.toml` (`jev_trader.llm.models`). The file also holds one block per provider:
-its key, its retries, how many calls it takes at once, its prices, and what LangChain's model is
+its key, its retries, its prices, and what LangChain's model is
 built with.
 """
 
@@ -58,7 +58,6 @@ class CallSettings:
     dollars_per_million_cached_tokens_in: float
     dollars_per_million_tokens_out: float
     dollars_per_million_cache_writes: float | None = None
-    most_in_flight: int | None = None  # calls at once in this program; None: no cap
     model: dict = field(default_factory=dict)
 
     def cost_usd(
