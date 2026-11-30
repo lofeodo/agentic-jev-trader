@@ -145,7 +145,7 @@ How the web app shows a sim that is recorded as in progress but has stored nothi
 _Avoid_: Stalled, hung, crashed, dead
 
 **Last completed step**:
-The last step whose records a sim has stored. A sim saves once a sim day, and one with memory also when a decision's outcomes become known; everything the steps since the last save produced is written at once with it, so a sim stopped partway resumes from the step after it. A write goes through only if the last completed step still reads what the writer last saw, which keeps two copies of one sim from both writing a step.
+The last step whose records a sim has stored. A sim saves once a sim day, and one with memory also when a decision's outcomes, or a late price of one, become known; everything the steps since the last save produced is written at once with it, so a sim stopped partway resumes from the step after it. A write goes through only if the last completed step still reads what the writer last saw, which keeps two copies of one sim from both writing a step.
 _Avoid_: Checkpoint, cursor, progress (for the stored step)
 
 **Variant**:

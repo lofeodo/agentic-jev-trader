@@ -354,7 +354,7 @@ class SaveRule:
     what is saved, so it recalls what it would have recalled saving every step.
 
     `outcomes` is what the agent with memory waits to hear of its decisions (None without memory).
-    `steps_per_write` replaces the rule by a count, for the sim that only holds.
+    `steps_per_write` replaces the rule by a count, for the holding sim.
     """
 
     outcomes: Outcomes | None = None
@@ -369,7 +369,7 @@ class SaveRule:
 
     def _memory_shows_more(self, batch: StepBatch) -> bool:
         return self.outcomes is not None and any(
-            self.outcomes.complete(row["DECISION"])
+            self.outcomes.is_complete(row["DECISION"])
             for row in batch.rows["MEMORY.OUTCOMES"]
         )
 
@@ -388,8 +388,8 @@ def run_sim(
 ) -> SimResult:
     """Run the sim from its first step, or resume it after its last completed step.
 
-    It saves when `SaveRule` says; `steps_per_write` has the sim that only holds save every so
-    many steps instead. The agent's sims need `jev` and stop at their spending cap. A call to Jev
+    It saves when `SaveRule` says; `steps_per_write` has the holding sim save every so many
+    steps instead. The agent's sims need `jev` and stop at their spending cap. A call to Jev
     that still fails after its retries stops the sim and raises `JevFailed`. The agent with memory
     also needs memory's lookups (`lookups_at`) and the LLM's selection step (`selector`; by default
     the stand-in, which selects none); an LLM that cannot be used stops the sim and raises
@@ -418,7 +418,7 @@ def run_sim(
         raise ValueError("the memory_on variant needs memory's lookups")
     if is_agent and steps_per_write is not None:
         raise ValueError(
-            "steps_per_write is for the sim that only holds: the agent's sims save once a day"
+            "steps_per_write is for the holding sim: SaveRule decides when the agent's sims save"
         )
     info = market.dataset(sim["DATASET"])
     first_step, last_step = sim["FIRST_STEP"], sim["LAST_STEP"]

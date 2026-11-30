@@ -336,8 +336,8 @@ def create_app(
 
     @app.post("/sims/{sim_id}/stop", operation_id="stopSim", responses=REFUSED)
     def stop_sim(sim_id: int) -> SimHeader:
-        """Kill the sim's job at once and mark it stopped by hand. Its half-done step is redone
-        on resume."""
+        """Kill the sim's job at once and mark it stopped by hand. The steps since its last
+        save, up to a sim day, are redone on resume."""
         jobs.stop(sim_id, clock())
         return sim_page.header(store, sim_id, clock(), not_responding_after)
 

@@ -15,8 +15,8 @@ Choices the spec leaves to the build:
 - The lines go out with the sim's other progress lines (`run_sim`'s `report`): the terminal for
   the command, `logs/sims/sim-<id>.log` for a job the API starts on this computer, the Job's
   output (`kubectl logs`) in the kind cluster. A run ends with the average of its steps.
-- A step's time runs from the start of its work to the end of its write. A sim that stores many
-  steps at once (the holding sim) has its write in the step it happens at.
+- A step's time runs from the start of its work to the end of its write. A save of many
+  steps at once is in the step it happens at.
 - What a sim reads once before its first step (its bars, its settings, a copy of memory) is in
   no step. Snapshots are read a day at a time, inside the step that first needs them.
 """

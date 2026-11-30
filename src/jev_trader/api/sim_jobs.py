@@ -8,8 +8,9 @@
   sims share a repeat number, one more than the last measurement's on the same test period. The
   sim holding the five assets is made with the first sims on a stretch of days, and shared by
   every later sim on those days.
-- **Stop** kills the job at once, then marks the sim "stopped by hand". The half-done step is
-  thrown away and redone on resume. A job already gone (not responding) is simply marked.
+- **Stop** kills the job at once, then marks the sim "stopped by hand". The steps since its last
+  save, up to a sim day, are thrown away and redone on resume. A job already gone (not
+  responding) is simply marked.
 - **Resume** restarts a stopped or not responding sim from its last stored step, after making
   sure its old job is gone. A sim its spending cap stopped needs a new cap, above what it has
   spent and not able to take total spending past the ceiling.
