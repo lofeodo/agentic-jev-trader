@@ -180,7 +180,7 @@ export function statusWords(sim: Pick<LiveFigures, "status" | "stop_reason" | "n
   return sim.status;
 }
 
-const LIMITS: Record<string, string> = {
+const SKIPS: Record<string, string> = {
   daily_loss: "the daily loss limit was reached",
   session_end: "too close to the stock market's close",
   forced_close: "a forced close was waiting",
@@ -191,7 +191,7 @@ const LIMITS: Record<string, string> = {
 export function decisionWords(d: DecisionLine) {
   const action = d.action === "nothing" ? "did nothing" : d.action;
   if (d.tier === 0) {
-    const why = d.skipped_because ? (LIMITS[d.skipped_because] ?? d.skipped_because) : "code alone";
+    const why = d.skipped_because ? (SKIPS[d.skipped_because] ?? d.skipped_because) : "code alone";
     return `Not asked: ${why}; ${action}`;
   }
   const share = d.screen_answer === null ? "--" : `${Math.round(d.screen_answer * 100)}%`;

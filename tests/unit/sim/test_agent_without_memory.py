@@ -418,7 +418,7 @@ def test_an_open_position_gets_a_position_screen_at_every_step(screening_market)
 
     decisions = crypto_decisions(store, sim_id)
     assert decisions[97]["KIND"] == "full_evaluation"
-    held = [decisions[step] for step in range(98, 192)]  # the last step asks nothing
+    held = [decisions[step] for step in range(98, 192)]  # not at the last step
     assert {(d["KIND"], d["TIER"], d["ACTION"]) for d in held} == {
         ("position_screen", 1, "nothing")
     }
@@ -556,7 +556,12 @@ def test_a_review_that_adds_puts_in_jevs_size_with_the_same_stop_price(
 # A position code is already closing at the step: nothing is asked (ticket #255)
 
 
-def test_nothing_is_asked_about_a_position_a_forced_close_is_closing(screening_market):
+@pytest.mark.parametrize(
+    ("last_step", "why"), [(192, "forced_close"), (100, "sim_ended")]
+)
+def test_nothing_is_asked_about_a_position_a_forced_close_is_closing(
+    screening_market, last_step, why
+):
     jev, sent = fake_jev(position_screen=lambda n: 0.9, action={"close": 1.0})
     costs, risk = load_trading_costs(), load_risk_profile()
     broker = Broker(
@@ -576,7 +581,7 @@ def test_nothing_is_asked_about_a_position_a_forced_close_is_closing(screening_m
     agent = AgentWithoutMemory(
         1,
         DATASET,
-        192,
+        last_step,
         screening_market,
         jev,
         Reading(costs, risk),
@@ -589,7 +594,7 @@ def test_nothing_is_asked_about_a_position_a_forced_close_is_closing(screening_m
 
     assert sent == []
     [decision] = rows["MEMORY.DECISIONS"]
-    assert (decision["TIER"], decision["SKIPPED_BECAUSE"]) == (0, "forced_close")
+    assert (decision["TIER"], decision["SKIPPED_BECAUSE"]) == (0, why)
     assert decision["ACTION"] == "nothing"
     assert decision["POSITION"] is not None
     [order] = broker.waiting_orders  # the forced close alone, not a second close
@@ -972,8 +977,8 @@ def test_the_practice_sim_reports_its_full_evaluations_and_trades_opened(
 
 def test_the_practice_sim_reports_its_position_screens_and_reviews(screening_market):
     store = InMemorySimStore()
-    # The crypto opens at step 98 and is held to the end: 94 position screens (none at the last step), one in
-    # five yes (18). Screens: the crypto's one at step 97 (yes) and the stock's 24 (no).
+    # The crypto opens at step 98 and is held to the end: 94 position screens (none at the
+    # last step), one in five yes (18). Screens: the crypto's one at step 97 (yes) and the stock's 24 (no).
     jev, _ = opening_the_crypto(position_screen=lambda n: 0.9 if n % 5 == 0 else 0.3)
     sim_id = practice(store, screening_market)
     run_sim(store, screening_market, sim_id, jev=jev)
@@ -994,7 +999,7 @@ def test_the_30_percent_rule_counts_screens_and_position_screens_together(
     screening_market,
 ):
     store = InMemorySimStore()
-    # Screens 1 yes in 25 (4%), position screens 38 in 95 (40%): 39 in 120 together, 32.5%.
+    # Screens 1 yes in 25 (4%), position screens 37 in 94 (39%): 38 in 119 together, 31.9%.
     jev, _ = opening_the_crypto(position_screen=lambda n: 0.9 if n % 5 < 2 else 0.3)
     sim_id = practice(store, screening_market)
     run_sim(store, screening_market, sim_id, jev=jev)

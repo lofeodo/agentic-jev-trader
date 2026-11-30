@@ -202,7 +202,7 @@ The question Jev answers at every step for an asset with no position: is a full 
 _Avoid_: Filter, pre-check
 
 **Position screen**:
-The question Jev answers at every step for an open position: is a position review worth running now? The answer is a number from 0 to 1. Below the cut-off nothing more is asked and the position is held.
+The question Jev answers at every step for an open position: is a position review worth running now? The answer is a number from 0 to 1. Below the cut-off nothing more is asked and the position is held. It is not asked at a stock's last bar of the session, nor about a position code is already closing (a forced close, or the sim's last step).
 _Avoid_: Position check (the every-step hold, close, reduce, or add question it replaced), filter, pre-check
 
 **Position review**:
@@ -210,7 +210,7 @@ The Tier 2 path for an open position, run when its position screen says yes: the
 _Avoid_: Position check, closer look, manage
 
 **End-of-session review**:
-The position review every open stock position gets, with no position screen first, at the last step of a session from which an order is still carried out the same day. It decides whether the position is carried overnight.
+The position review every open stock position gets, with no position screen first, at the last step of a session from which an order is still carried out the same day. It decides whether the position is carried overnight. A position code is already closing gets none.
 _Avoid_: Forced review (a forced close is something else), closing review
 
 **Standing**:

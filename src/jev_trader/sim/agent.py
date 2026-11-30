@@ -39,7 +39,8 @@ of its bars). A position's bars are counted from the one it was opened in, bar 0
 Choices the spec leaves to the build (appendix 4, "Not decided by any ticket"):
 
 - An asset with no typical move is not screened, since no candidate trade can be built for it.
-- Nothing is asked about a position at the sim's last step, where code closes it (ticket #255).
+- Nothing is asked about a position code is already closing, not even the end-of-session review
+  (ADR 0010 names only the position screen's own exception; ticket #255).
 - A position is looked at from the bar it was opened in (bar 0) on, like any open position.
 - A stock whose second-to-last bar is missing gets no end-of-session review that day.
 - The journal's reduce says what that part would have made at the last price when it was
@@ -563,10 +564,11 @@ class _PositionAtStep(_AssetAtStep):
 
     def _code_closing(self) -> ClosingReason | None:
         """Why code is already closing the position at this step, or None if it is not."""
-        if self.broker.forced_close_waiting(self.asset):
-            return ClosingReason.FORCED_CLOSE
+        # The last step first: it cancels a forced close still waiting and sells at once.
         if self.step == self.agent.last_step:
             return ClosingReason.SIM_ENDED
+        if self.broker.forced_close_waiting(self.asset):
+            return ClosingReason.FORCED_CLOSE
         return None
 
     def _position_view(self, end_of_session: bool) -> PositionView:

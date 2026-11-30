@@ -151,7 +151,6 @@ SCENARIOS = [
             # $38,000 held on a $10,000 account: a 3% fall leaves it worth less than a quarter
             # of what it holds.
             prices=MadeUpPrices(seed=19, swing=0.0005, last_moves=(-0.03,)),
-            memory=PAST_REVIEWS,
             position=_long(amount=38_000.0, steps_ago=2, stop_distance=WIDE_STOP),
         ),
     ),
