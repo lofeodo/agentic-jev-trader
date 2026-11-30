@@ -55,6 +55,12 @@ def stopping_at(stop_step, error):
     return before
 
 
+def saves_every_step(monkeypatch):
+    """From here on a save is due at every step, whatever the rule: nothing else lets an agent's
+    sim save more often than it should, for the sims that save once a day to be compared with."""
+    monkeypatch.setattr(SaveRule, "due", lambda *_, **__: True)
+
+
 # When it saves
 
 
@@ -94,7 +100,7 @@ def test_saving_once_a_day_stores_what_saving_every_step_stores(
 ):
     once_a_day = scripted_sim(sim_db.connection, crypto, TWO_TRADES)
     once_a_day.run()
-    monkeypatch.setattr(SaveRule, "due", lambda *_: True)
+    saves_every_step(monkeypatch)
     every_step = scripted_sim(sim_db.connection, crypto, TWO_TRADES)
     every_step.run()
 
@@ -141,7 +147,7 @@ def test_a_sim_with_memory_recalls_what_it_would_have_recalled_saving_every_step
 ):
     once_a_day = scripted_sim(sim_db.connection, crypto, script, memory_db=memory_db)
     once_a_day.run()
-    monkeypatch.setattr(SaveRule, "due", lambda *_: True)
+    saves_every_step(monkeypatch)
     every_step = scripted_sim(sim_db.connection, crypto, script, memory_db=memory_db)
     every_step.run()
 
@@ -173,31 +179,13 @@ def test_a_one_day_sim_hardly_waits_for_a_far_away_database(sim_db, crypto):
 # Stopped partway
 
 
-def ended_like(never_stopped, sim, con):
-    """Asserts the sim, stopped and carried on, ended with the records of the one never
-    stopped: none missing, none twice."""
+def assert_ended_like(never_stopped, sim, con, orders):
+    """The sim, stopped and carried on, ended with the records of the one never stopped, its
+    `orders` orders among them: none missing, none twice."""
     assert sim.store.sim(sim.sim_id)["STATUS"] == "finished"
     assert comparable(con, sim.sim_id) == comparable(con, never_stopped.sim_id)
     assert sim.store.duplicate_ids(sim.sim_id) == {}
-    orders = con.execute(
-        "SELECT INSTRUMENT, KIND, STEP_DECIDED FROM SIM.ORDERS WHERE SIM = %s",
-        (sim.sim_id,),
-    ).fetchall()
-    assert len(orders) == len(set(orders)) == 4  # two trades: an entry and a close each
-
-
-def events(con, sim_id):
-    return con.execute(
-        "SELECT KIND, STEP FROM SIM.SIM_EVENTS WHERE SIM = %s", (sim_id,)
-    ).fetchall()
-
-
-def last_call_stored(con, sim_id):
-    """The step of the sim's latest stored call to Jev."""
-    [(step,)] = con.execute(
-        "SELECT MAX(STEP) FROM SIM.CALLS WHERE SIM = %s", (sim_id,)
-    ).fetchall()
-    return step
+    assert len(sim.orders(con)) == len(set(sim.orders(con))) == orders
 
 
 @pytest.mark.parametrize(
@@ -224,12 +212,29 @@ def test_a_stop_loses_the_steps_since_the_last_save_and_the_sim_carries_on_from_
     assert sim.saves == [FIRST_DAY_ENDS]
     assert row["LAST_COMPLETED_STEP"] == FIRST_DAY_ENDS
     assert (row["STATUS"], row["STOP_REASON"]) == (status, stop_reason)
-    assert last_call_stored(setup_login, sim.sim_id) == FIRST_DAY_ENDS
+    assert sim.last_call_stored(setup_login) == FIRST_DAY_ENDS
 
     sim.run()
 
-    ended_like(never_stopped, sim, setup_login)
-    assert events(setup_login, sim.sim_id) == [("restarted", FIRST_DAY_ENDS + 1)]
+    assert_ended_like(never_stopped, sim, setup_login, orders=4)
+    assert sim.events(setup_login) == [("restarted", FIRST_DAY_ENDS + 1)]
+
+
+def test_a_sim_killed_before_its_first_save_starts_over(sim_db, setup_login, crypto):
+    # The first day's trade is closed by then, but its orders were never saved.
+    never_stopped = scripted_sim(sim_db.connection, crypto, TWO_TRADES)
+    never_stopped.run()
+    sim = scripted_sim(sim_db.connection, crypto, TWO_TRADES)
+
+    with pytest.raises(Killed):
+        sim.run(before=stopping_at(110, Killed()))
+
+    assert sim.store.sim(sim.sim_id)["LAST_COMPLETED_STEP"] is None
+    assert sim.orders(setup_login) == []
+
+    sim.run()
+
+    assert_ended_like(never_stopped, sim, setup_login, orders=4)
 
 
 def test_a_failing_llm_loses_the_steps_since_the_last_save(
@@ -248,11 +253,11 @@ def test_a_failing_llm_loses_the_steps_since_the_last_save(
     row = sim.store.sim(sim.sim_id)
     assert row["LAST_COMPLETED_STEP"] == FIRST_DAY_ENDS
     assert (row["STATUS"], row["STOP_REASON"]) == ("stopped", "LLM failed")
-    assert last_call_stored(setup_login, sim.sim_id) == FIRST_DAY_ENDS
+    assert sim.last_call_stored(setup_login) == FIRST_DAY_ENDS
 
     sim.run()
 
-    ended_like(never_stopped, sim, setup_login)
+    assert_ended_like(never_stopped, sim, setup_login, orders=4)
 
 
 def test_a_sim_with_memory_killed_mid_day_carries_on_from_its_save_at_known_outcomes(
@@ -275,7 +280,7 @@ def test_a_sim_with_memory_killed_mid_day_carries_on_from_its_save_at_known_outc
 
     sim.run()
 
-    ended_like(never_stopped, sim, setup_login)
+    assert_ended_like(never_stopped, sim, setup_login, orders=4)
 
 
 def test_the_spending_cap_is_checked_at_every_step_with_the_costs_not_saved_yet(
@@ -293,4 +298,4 @@ def test_the_spending_cap_is_checked_at_every_step_with_the_costs_not_saved_yet(
     assert result.stopped_by_cap
     assert (row["STATUS"], row["STOP_REASON"]) == ("stopped", "spending cap")
     assert sim.store.spent(sim.sim_id) == pytest.approx(0.150)
-    assert events(setup_login, sim.sim_id) == [("spending cap reached", 246)]
+    assert sim.events(setup_login) == [("spending cap reached", 246)]

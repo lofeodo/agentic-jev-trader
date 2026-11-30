@@ -142,7 +142,7 @@ class RecallingLookups:
     def track_record(self, pattern, direction):
         at = self.at
         found = self.lookups.track_record(at.sim, at.step, at.asset, pattern, direction)
-        return self._noted(f"track record of {pattern}, {direction}", found)
+        return self._noted(f"scorecard of {pattern}, {direction}", found)
 
 
 def _without_sim(value, sim: int):
@@ -225,6 +225,25 @@ class ScriptedSim:
             report=report,
             **memory,
         )
+
+    def events(self, con) -> list[tuple[str, int]]:
+        return con.execute(
+            "SELECT KIND, STEP FROM SIM.SIM_EVENTS WHERE SIM = %s", (self.sim_id,)
+        ).fetchall()
+
+    def orders(self, con) -> list[tuple]:
+        """Each order stored: its instrument, kind and the step it was decided at."""
+        return con.execute(
+            "SELECT INSTRUMENT, KIND, STEP_DECIDED FROM SIM.ORDERS WHERE SIM = %s",
+            (self.sim_id,),
+        ).fetchall()
+
+    def last_call_stored(self, con) -> int:
+        """The step of the latest stored call to Jev."""
+        [(step,)] = con.execute(
+            "SELECT MAX(STEP) FROM SIM.CALLS WHERE SIM = %s", (self.sim_id,)
+        ).fetchall()
+        return step
 
     def outcome_steps(self, con) -> OutcomeSteps:
         """When the sim's outcomes became known, read through `con` (the setup login)."""
