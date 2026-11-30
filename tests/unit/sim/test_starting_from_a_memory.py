@@ -416,6 +416,21 @@ def test_the_command_starts_a_practice_sim_from_the_rehearsals_first_sims_memory
     assert f"from a copy of sim {first_day}'s memory" in capsys.readouterr().out
 
 
+def test_the_command_starts_a_practice_sim_with_the_model_named(command, monkeypatch):
+    monkeypatch.setenv(load_call_settings("openai").key_variable, "made-up")
+    first_day = left_memory(
+        command, kind="practice", first_step=1, last_step=96, decided_at=(50, 60)
+    )
+
+    main(
+        ["practice", "--dataset", "7", "--first-step", "97"]
+        + ["--memory-from", str(first_day), "--model", "GLM-5.3-Flash"]
+    )
+
+    [sim] = [s for s in command.sims.values() if s["ID"] != first_day]
+    assert sim["SETTINGS"]["llm"]["model"] == "openai:glm-5.3-flash"
+
+
 def test_the_command_prints_why_a_memory_is_refused(command, capsys):
     first_day = left_memory(command, kind="practice", decided_at=(100,))
 
