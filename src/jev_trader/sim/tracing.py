@@ -2,7 +2,7 @@
 
 A trace is LangSmith's record of one full evaluation: its Jev requests and, with memory, the
 LLM's selection step by step. It is for looking at examples; nothing reads it back. A sim's
-records of every call (tokens, cost, time taken) are in our own database either way.
+records of every call saved (tokens, cost, time taken) are in our own database either way.
 
 - Tracing runs only when the environment switches LangSmith's tracing on (`LANGSMITH_TRACING`)
   and holds its key (`LANGSMITH_API_KEY`). Otherwise, and in every test, nothing is sent. The

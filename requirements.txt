@@ -39,6 +39,7 @@ uvicorn==0.54.0
 psutil==7.2.2
 # Starting, finding and stopping a job as a Kubernetes Job in the kind cluster (JOB_LAUNCHER=kubernetes)
 kubernetes==37.0.3
+urllib3==2.8.0  # what the kubernetes package talks through: its errors are named
 
 # Tests
 pytest==9.2.0

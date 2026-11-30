@@ -22,6 +22,7 @@ Choices the spec leaves to the build:
 - A position's direction is its entry's side: a buy opens a long, a sell a short.
 """
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 
 from pydantic import BaseModel
@@ -33,6 +34,7 @@ from jev_trader.api.sims_list import (
     days_of,
     holding_sims,
     is_not_responding,
+    never_known_to_end,
     sim_name,
     stretch,
 )
@@ -116,11 +118,10 @@ class Sim:
             name=found["NAME"] if found else masked_id, masked_id=masked_id
         )
 
-    def in_progress(self, at: datetime, quiet_limit: timedelta) -> bool:
+    def in_progress(self, not_responding: bool) -> bool:
         status = self.row["STATUS"]
         return status == SimStatus.CREATED or (
-            status == SimStatus.RUNNING
-            and not is_not_responding(self.row, at, quiet_limit)
+            status == SimStatus.RUNNING and not not_responding
         )
 
 
@@ -439,7 +440,7 @@ def _limit(settings: dict, name: str) -> float | None:
 def _holding_value_at(store: ApiStore, holding: dict | None, step: int) -> float | None:
     """Holding's account value at `step`, once holding has stored that far; else None.
 
-    Holding stores many steps per write, so it can be behind the sim it is compared with.
+    Holding may have saved less far, so it can be behind the sim it is compared with.
     """
     if holding is None:
         return None
@@ -455,9 +456,11 @@ def live(
     at: datetime,
     quiet_limit: timedelta,
     after_step: int | None = None,
+    has_ended: Callable[[dict], bool] = never_known_to_end,
 ) -> LiveFigures:
     sim = Sim(store, sim_id)
     row = sim.row
+    not_responding = is_not_responding(row, at, quiet_limit, has_ended)
     all_sims = store.sims()
     reached = row.get("LAST_COMPLETED_STEP")
     now_row = None if reached is None else store.account_at(sim_id, reached)
@@ -485,8 +488,8 @@ def live(
     return LiveFigures(
         status=row["STATUS"],
         stop_reason=row.get("STOP_REASON"),
-        not_responding=is_not_responding(row, at, quiet_limit),
-        in_progress=sim.in_progress(at, quiet_limit),
+        not_responding=not_responding,
+        in_progress=sim.in_progress(not_responding),
         days_done=days_done,
         days_total=days_total,
         step_reached=reached,
@@ -664,10 +667,15 @@ def moment(store: ApiStore, sim_id: int, at: datetime, window_steps: int) -> Mom
 
 
 def header(
-    store: ApiStore, sim_id: int, at: datetime, quiet_limit: timedelta
+    store: ApiStore,
+    sim_id: int,
+    at: datetime,
+    quiet_limit: timedelta,
+    has_ended: Callable[[dict], bool] = never_known_to_end,
 ) -> SimHeader:
     sim = Sim(store, sim_id)
     row = sim.row
+    not_responding = is_not_responding(row, at, quiet_limit, has_ended)
     days_done, days_total = days_of(row)
     reached = row.get("LAST_COMPLETED_STEP")
     return SimHeader(
@@ -679,8 +687,8 @@ def header(
         status=row["STATUS"],
         stop_reason=row.get("STOP_REASON"),
         failure_reason=row.get("FAILURE_REASON"),
-        not_responding=is_not_responding(row, at, quiet_limit),
-        in_progress=sim.in_progress(at, quiet_limit),
+        not_responding=not_responding,
+        in_progress=sim.in_progress(not_responding),
         days_done=days_done,
         days_total=days_total,
         first_step=row["FIRST_STEP"],

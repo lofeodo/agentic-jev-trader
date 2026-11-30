@@ -344,3 +344,43 @@ def test_stopping_a_build_with_no_running_job_kills_nothing(builds, cluster):
     builds.start(3, SETTINGS, check=True)
     cluster.finish("dataset-3")
     assert builds.stop(3) is False  # ended already
+
+
+# Whether a Job is known to have ended
+
+
+@pytest.mark.parametrize("end", ["finish", "fail"])
+def test_a_job_is_known_to_have_ended_once_its_program_has(launcher, cluster, end):
+    mark = launcher.start(12)
+    assert not launcher.has_ended(mark)
+    cluster.run("sim-12")
+    assert not launcher.has_ended(mark)
+
+    getattr(cluster, end)("sim-12")
+
+    assert launcher.has_ended(mark)
+
+
+def test_a_removed_job_has_ended(launcher):
+    mark = launcher.start(12)
+    launcher.stop(mark)
+
+    assert launcher.has_ended(mark)
+
+
+def test_a_job_the_cluster_cannot_tell_of_is_not_taken_for_ended(launcher, cluster):
+    mark = launcher.start(12)
+
+    asked = []
+
+    def no_answer(name, *_, **__):
+        asked.append(name)
+        raise ConnectionError("the cluster is switched off")
+
+    cluster.read_namespaced_job = no_answer
+
+    assert not launcher.has_ended(mark)
+    assert not launcher.has_ended(mark)
+    assert len(asked) == 1  # it did not answer, so it is left alone for a while
+    assert not launcher.has_ended("pid 1234 started 1764000000.25")
+    assert not launcher.has_ended(None)

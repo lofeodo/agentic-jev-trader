@@ -2,8 +2,10 @@
 
 # The spending ceiling is in `spending.toml`, where the sim's checker reads it too.
 
-# A sim recorded as running that has stored nothing for this long shows as "not responding".
-not_responding_minutes = 7
+# A sim recorded as running whose program is gone shows as "not responding" at once. This is the
+# backstop, for a program that is frozen or that the API cannot check: a sim that has saved
+# nothing for this long. Sims save once a sim day, so it must be longer than a slow day takes.
+not_responding_minutes = 20
 
 # A moment clicked on the sim page's chart lists the trades opened or closed this many steps
 # (15 minutes each) either side of it. 8 is two hours before and two hours after.

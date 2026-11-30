@@ -238,13 +238,9 @@ class OneReview:
         self.sim_id = sim_with_memory(self.store, self.market)
         self.sent: list = []
 
-    def run(self, llm: ScriptedLlm | None = None, resumed: bool = False) -> None:
-        """Run the sim, or resume it: then no screen says yes, so nothing new is opened, and
-        the first position screen says yes again."""
-        if resumed:
-            jev, self.sent = fake_jev(position_screen=self.position_screen)
-        else:
-            jev, self.sent = opening(self.direction, self.position_screen)
+    def run(self, llm: ScriptedLlm | None = None) -> None:
+        """Run the sim, or resume it, with Jev answering from the start."""
+        jev, self.sent = opening(self.direction, self.position_screen)
         llm = llm or self.llm
         run_sim(
             self.store,
@@ -508,7 +504,8 @@ def test_the_third_failed_reply_in_a_review_stops_the_sim_and_it_can_resume():
     assert not run.action_requests()  # Jev was not asked
 
     resumed = ScriptedLlm(script=[answers(["E1"])], clock=FakeClock())
-    run.run(resumed, resumed=True)
+    # The day's steps were not saved yet, so the position is opened and reviewed again.
+    run.run(resumed)
 
     assert run.status == ("finished", "finished")
     assert run.store.duplicate_ids(run.sim_id) == {}

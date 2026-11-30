@@ -373,8 +373,8 @@ export interface paths {
         put?: never;
         /**
          * Stop Sim
-         * @description Kill the sim's job at once and mark it stopped by hand. Its half-done step is redone
-         *     on resume.
+         * @description Kill the sim's job at once and mark it stopped by hand. The steps since its last
+         *     save, up to a sim day, are redone on resume.
          */
         post: operations["stopSim"];
         delete?: never;

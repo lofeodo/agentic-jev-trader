@@ -5,6 +5,7 @@ A sim is compared with holding at the step the sim has reached, so a sim halfway
 measured against holding halfway through, not against where holding ended.
 """
 
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 
 from pydantic import BaseModel
@@ -32,7 +33,7 @@ class SimLine(BaseModel):
     kind: str
     status: str
     stop_reason: str | None
-    not_responding: bool  # worked out when read: running, but quiet for too long
+    not_responding: bool  # worked out when read: `is_not_responding`
     days_done: int
     days_total: int
     first_step: int
@@ -74,12 +75,25 @@ def days_of(sim: dict) -> tuple[int, int]:
     return day_of(reached + 1) - day_of(first), total  # days whose last step is stored
 
 
-def is_not_responding(sim: dict, at: datetime, quiet_limit: timedelta) -> bool:
+def never_known_to_end(sim: dict) -> bool:
+    """For callers with no launcher to ask: only the quiet limit applies."""
+    return False
+
+
+def is_not_responding(
+    sim: dict,
+    at: datetime,
+    quiet_limit: timedelta,
+    has_ended: Callable[[dict], bool] = never_known_to_end,
+) -> bool:
+    """Whether a sim recorded as running is not: its job is known to have ended (`has_ended`,
+    asked of its row), or it has saved nothing for `quiet_limit`, the backstop for a job that is
+    frozen or cannot be checked."""
     if sim["STATUS"] != SimStatus.RUNNING:
         return False
     # The last sign of life: a stored step, or the job (re)starting.
     signs = [t for t in (sim.get("LAST_WRITTEN_AT"), sim.get("STARTED_AT")) if t]
-    return bool(signs) and at - max(signs) >= quiet_limit
+    return (bool(signs) and at - max(signs) >= quiet_limit) or has_ended(sim)
 
 
 def reached_step(sim: dict) -> int:
@@ -106,7 +120,7 @@ def stretch(sim: dict) -> tuple:
 def _holding_at_same_moment(sim: dict, holding: dict[tuple, dict]) -> int | None:
     """The holding sim to compare with, if it has stored the step this sim has reached.
 
-    A holding sim stores many steps per write, so it can be behind a sim on the same days.
+    A holding sim may have saved less far, so it can be behind a sim on the same days.
     """
     found = holding.get(stretch(sim))
     if (
@@ -118,7 +132,12 @@ def _holding_at_same_moment(sim: dict, holding: dict[tuple, dict]) -> int | None
     return found["ID"]
 
 
-def sims_list(store: ApiStore, at: datetime, quiet_limit: timedelta) -> SimsList:
+def sims_list(
+    store: ApiStore,
+    at: datetime,
+    quiet_limit: timedelta,
+    has_ended: Callable[[dict], bool] = never_known_to_end,
+) -> SimsList:
     all_sims = store.sims()
     lines = [s for s in all_sims if s["VARIANT"] != HOLDING]
     if not lines:
@@ -152,7 +171,7 @@ def sims_list(store: ApiStore, at: datetime, quiet_limit: timedelta) -> SimsList
             kind=sim["KIND"],
             status=sim["STATUS"],
             stop_reason=sim.get("STOP_REASON"),
-            not_responding=is_not_responding(sim, at, quiet_limit),
+            not_responding=is_not_responding(sim, at, quiet_limit, has_ended),
             days_done=days_done,
             days_total=days_total,
             first_step=sim["FIRST_STEP"],

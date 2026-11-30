@@ -305,9 +305,11 @@ def scripted_sim(
     memory_db=None,
     cost: float = 0.0,
     spending_cap: float | None = None,
+    memory_from: int | None = None,
 ) -> ScriptedSim:
-    """A new practice sim of the agent, with memory when `memory_db` is given. The checker is
-    not asked: it keeps a practice sim of the agent to one day."""
+    """A new practice sim of the agent, with memory when `memory_db` is given (a copy of sim
+    `memory_from`'s, or else empty). The checker is not asked: it keeps a practice sim of the
+    agent to one day."""
     store = RecordingStore(connection)
     request = SimRequest(
         dataset=DATASET,
@@ -316,6 +318,7 @@ def scripted_sim(
         first_step=first_step,
         last_step=last_step,
         spending_cap=spending_cap,
+        memory_from=memory_from,
     )
     planned = plan_sim(store, market, request, load_spending_settings())
     return ScriptedSim(store, market, script, planned.store_in(store), memory_db, cost)

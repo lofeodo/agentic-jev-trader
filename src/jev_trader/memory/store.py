@@ -20,7 +20,7 @@ What is read beside an allowed episode is cut at now too: its outcomes known by 
 
 import math
 from collections.abc import Sequence
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 from jev_trader.dataset.situation_text import PATTERN_WINDOW_STEPS
 from jev_trader.memory.outcomes import EPISODE_KINDS, OutcomeKind
@@ -48,6 +48,19 @@ class NoSnapshot(LookupError):
     """The asset has no snapshot at the step asked about."""
 
 
+class PositionKey(NamedTuple):
+    """One position. Each sim numbers its own from 1, and a memory may hold several sims'
+    records (a copy keeps them), so a number alone can name two."""
+
+    first_written_by: int
+    position: int
+
+
+def position_key(row: dict) -> PositionKey:
+    """The position a decision row is about."""
+    return PositionKey(row["FIRST_WRITTEN_BY"], row.get("POSITION"))
+
+
 class MemoryStore(Protocol):
     def sim(self, sim_id: int, step: int | None = None) -> dict:
         """The sim's DATASET and SETTINGS, read at most once for the lookups at `step` (no
@@ -70,7 +83,7 @@ class MemoryStore(Protocol):
         """The outcomes of `decisions` known by `step`."""
 
     def position_rows(
-        self, sim: int, step: int, positions: Sequence[int]
+        self, sim: int, step: int, positions: Sequence[PositionKey]
     ) -> list[dict]:
         """Every decision row about `positions` (their journals) decided before `step`."""
 
@@ -238,7 +251,7 @@ class InMemoryMemoryStore:
             for r in self.decisions_table
             if r["SIM"] == sim
             and r["KIND"] in POSITION_KINDS
-            and r.get("POSITION") in wanted
+            and position_key(r) in wanted
             and r["STEP"] < step
         ]
 

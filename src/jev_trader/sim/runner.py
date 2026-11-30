@@ -16,16 +16,18 @@ write that marks it running (spec appendix 6, section 6). Then:
    decides; the broker checks the account. Steps where no asset has a bar are skipped.
 2. At the last step every position is closed at its asset's last close (ADR 0009).
 3. Everything the steps produced is stored when `SaveRule` says a save is due, with the sim's
-   last completed step and the saved account (`store.SimStore.write_steps`).
-   Today that is every `steps_per_write` steps: one step per write is the safe default; the
-   holding sim, which calls nothing paid, stores many at once.
+   last completed step and the saved account (`store.SimStore.write_steps`): once a sim day, and,
+   with memory, at once when memory may show more. The spending cap is checked at every step,
+   with the costs not saved yet; a sim it stops saves the steps it paid for.
 4. At the end the duplicate IDs are counted. None: the sim is finished. Any: it is failed.
 
 Each step reports its timing line, and the run the average of its steps (`timing.py`).
 
-A sim killed mid-step stored nothing of that step. Run again, it brings back its account as it
-stood after its last completed step (ADR 0013) and carries on from the next one, so it ends with
-the same records as a sim that never stopped.
+A sim that is killed, stopped by hand, or stopped because Jev or the LLM failed stored nothing
+of the steps since its last save, and saves nothing on the way out: those steps' calls were paid
+for, but their costs are not recorded. Run again, it brings back its account as it stood after its
+last completed step (ADR 0013) and carries on from the next one, so it ends with the same records
+as a sim that never stopped.
 
 Choices the spec leaves to the build (appendix 1, "Not decided by any ticket"):
 
@@ -68,6 +70,7 @@ from jev_trader.llm.selection import (
 from jev_trader.llm.settings import load_llm_settings
 from jev_trader.llm.wording import prompt_version
 from jev_trader.memory.bridge import LookupContext
+from jev_trader.memory.outcomes import Outcomes
 from jev_trader.risk import RiskProfile, load_risk_profile
 from jev_trader.sim import records
 from jev_trader.sim.agent import AgentWithMemory, AgentWithoutMemory
@@ -76,7 +79,7 @@ from jev_trader.sim.checker import (
     require_allowed,
     require_memory,
 )
-from jev_trader.sim.clock import midnights_between
+from jev_trader.sim.clock import day_of, midnights_between
 from jev_trader.sim.market import Market
 from jev_trader.sim.spending import (
     SpendingSettings,
@@ -316,7 +319,7 @@ def plan_sim(
 
 @dataclass
 class StepBatch:
-    """What the steps since the last write produced, waiting to be stored together."""
+    """What the steps since the last save produced, waiting to be stored together."""
 
     steps: int = 0
     orders: dict[str, dict] = field(default_factory=dict)  # by ID: the latest row wins
@@ -341,25 +344,41 @@ class StepBatch:
 
 @dataclass(frozen=True)
 class SaveRule:
-    """When a running sim saves (spec appendix 11, section 3): the one place that decides it,
-    from the `steps_per_write` that `run_sim` is given (and refuses for the agent unless it is 1).
+    """When a running sim saves (spec appendix 11, section 3): the one place that decides it.
 
-    `due` is asked after each step, with the step after it (None at the sim's last step) and
-    what the steps since the last save produced. A save is always due at the last step, so a
-    finished sim has stored everything. Today a save is due every `steps_per_write` steps.
+    `due` is asked after each step, with the step after it (None at the sim's last step) and what
+    the steps since the last save produced. A save is due at the last step run of each sim day (a
+    day's last steps are skipped when no asset has a bar), the sim's last step included. With
+    memory, also at once when memory may show more: a decision's outcomes became known, or one
+    more price of a decision whose outcomes already were. The agent recalls its own decisions from
+    what is saved, so it recalls what it would have recalled saving every step.
+
+    `outcomes` is what the agent with memory waits to hear of its decisions (None without memory).
+    `steps_per_write` replaces the rule by a count, for the holding sim.
     """
 
-    steps_per_write: int
+    outcomes: Outcomes | None = None
+    steps_per_write: int | None = None
 
     def due(self, step: int, next_step: int | None, batch: StepBatch) -> bool:
-        return next_step is None or batch.steps >= self.steps_per_write
+        if next_step is None:
+            return True
+        if self.steps_per_write is not None:
+            return batch.steps >= self.steps_per_write
+        return day_of(next_step) != day_of(step) or self._memory_shows_more(batch)
+
+    def _memory_shows_more(self, batch: StepBatch) -> bool:
+        return self.outcomes is not None and any(
+            self.outcomes.is_complete(row["DECISION"])
+            for row in batch.rows["MEMORY.OUTCOMES"]
+        )
 
 
 def run_sim(
     store: SimStore,
     market: Market,
     sim_id: int,
-    steps_per_write: int = 1,
+    steps_per_write: int | None = None,
     report: Callable[[str], None] = lambda line: None,
     jev: JevClient | None = None,
     lookups_at: Callable[[LookupContext], MemoryLookups] | None = None,
@@ -369,11 +388,12 @@ def run_sim(
 ) -> SimResult:
     """Run the sim from its first step, or resume it after its last completed step.
 
-    The agent's sims need `jev`, store one step per write, and stop at their spending cap. A call
-    to Jev that still fails after its retries stops the sim and raises `JevFailed`. The agent
-    with memory also needs memory's lookups (`lookups_at`) and the LLM's selection step
-    (`selector`; by default the stand-in, which selects none); an LLM that cannot be used stops
-    the sim and raises `LlmFailed`. `tracing` sends a sample of full evaluations to LangSmith; by
+    It saves when `SaveRule` says; `steps_per_write` has the holding sim save every so many
+    steps instead. The agent's sims need `jev` and stop at their spending cap. A call to Jev
+    that still fails after its retries stops the sim and raises `JevFailed`. The agent with memory
+    also needs memory's lookups (`lookups_at`) and the LLM's selection step (`selector`; by default
+    the stand-in, which selects none); an LLM that cannot be used stops the sim and raises
+    `LlmFailed`. `tracing` sends a sample of full evaluations to LangSmith; by
     default the sim kind's sample, and only when the environment switches LangSmith on.
     `timer` times each step's calls to the database, Jev, the LLM and memory (`timing.py`).
     """
@@ -396,8 +416,10 @@ def run_sim(
     with_memory = sim["VARIANT"] == "memory_on"
     if with_memory and lookups_at is None:
         raise ValueError("the memory_on variant needs memory's lookups")
-    if is_agent and steps_per_write != 1:
-        raise ValueError("the agent's sims store one step per write")
+    if is_agent and steps_per_write is not None:
+        raise ValueError(
+            "steps_per_write is for the holding sim: SaveRule decides when the agent's sims save"
+        )
     info = market.dataset(sim["DATASET"])
     first_step, last_step = sim["FIRST_STEP"], sim["LAST_STEP"]
     settings = sim["SETTINGS"]
@@ -491,7 +513,7 @@ def run_sim(
         report(f"Sim {sim_id} starts from a copy of sim {memory_from}'s memory.")
     else:
         store.update(sim_id, **running)
-    save_rule = SaveRule(steps_per_write)
+    save_rule = SaveRule(strategy.outcomes if with_memory else None, steps_per_write)
     batch = StepBatch()
     if last_completed is not None and start <= last_step:
         batch.rows["SIM.SIM_EVENTS"].append(
@@ -513,7 +535,7 @@ def run_sim(
         )
         for step, next_step in zip_longest(steps, steps[1:]):
             timer.start()
-            cap_reached = False
+            calls_before = len(batch.rows["SIM.CALLS"])
             with tracing.off():  # only a full evaluation opens a trace
                 run_step(
                     sim_id,
@@ -526,9 +548,9 @@ def run_sim(
                     batch,
                 )
             previous = step
-            if save_rule.due(step, next_step, batch):
-                spent += sum(r["COST_USD"] for r in batch.rows["SIM.CALLS"])
-                cap_reached = cap is not None and spent >= cap and step != last_step
+            spent += sum(r["COST_USD"] for r in batch.rows["SIM.CALLS"][calls_before:])
+            cap_reached = cap is not None and spent >= cap and step != last_step
+            if cap_reached or save_rule.due(step, next_step, batch):
                 if cap_reached:
                     batch.rows["SIM.SIM_EVENTS"].append(
                         records.event_row(
