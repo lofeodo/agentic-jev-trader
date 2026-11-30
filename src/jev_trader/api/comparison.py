@@ -18,13 +18,16 @@ Worked out from stored records when asked for; nothing is stored.
 Choices the spec leaves to the build:
 
 - A market is the measurement sims of one dataset sharing a test period's name.
-- Only finished sims count. A sim still running or stopped is listed in its repeat but stays
-  out of every average, price and speed. A group needs two finished sims for a standard
+- Only sims that are over count: finished, or stopped because their account is at zero (left
+  out, the worst results would not lower their side's average). A sim still running or stopped
+  otherwise is listed in its repeat but stays out of every average, price and speed. A group
+  needs two such sims for a standard
   deviation, so until both groups have two the verdict is "waiting".
 - The price is the total: every Jev and LLM call of the sim (screens included), divided by
   its full evaluations and position reviews. The developer chose the total on 2026-11-24.
 - The gap over time is, at the end of each UTC day, the average account value of the model's
-  finished sims with memory minus that of the finished sims without.
+  finished sims with memory minus that of the finished sims without. A sim whose account is at
+  zero keeps its last value to the end of the test period.
 - The Jev versions are those that answered any sim of the market, finished or not.
 """
 
@@ -39,7 +42,7 @@ from jev_trader.api.llm_names import llm_model, model_label, variant_label
 from jev_trader.api.store import ApiStore
 from jev_trader.dataset.bars import STEPS_PER_DAY
 from jev_trader.sim.clock import day_of
-from jev_trader.sim.store import SimStatus
+from jev_trader.sim.store import SimStatus, StopReason
 
 MEASUREMENT = "measurement"
 MEMORY_ON, MEMORY_OFF = "memory_on", "memory_off"
@@ -438,23 +441,31 @@ class _Market:
         )
 
 
+def _is_over(sim: dict) -> bool:
+    """Finished, or stopped for good because its account is at zero."""
+    return (
+        sim["STATUS"] == SimStatus.FINISHED
+        or sim.get("STOP_REASON") == StopReason.ACCOUNT_AT_ZERO
+    )
+
+
 def comparison(store: ApiStore) -> Comparison:
     sims = [s for s in store.sims() if s["KIND"] == MEASUREMENT and s.get("MARKET")]
     if not sims:
         return Comparison(markets=[])
 
-    finished = [s for s in sims if s["STATUS"] == SimStatus.FINISHED]
-    wanted = [(s["ID"], s["LAST_STEP"]) for s in finished]
-    for sim in finished:
+    over = [s for s in sims if _is_over(s)]
+    wanted = [(s["ID"], s["LAST_STEP"]) for s in over]
+    for sim in over:
         wanted += [
             (sim["ID"], step)
             for step in day_end_steps(sim["FIRST_STEP"], sim["LAST_STEP"])
         ]
-    # Each finished sim's ending value, and its value at the end of each day.
+    # Each such sim's ending value, and its value at the end of each day.
     ending_and_day_end_values = store.account_values_at(wanted)
     endings = {
         s["ID"]: ending_and_day_end_values[(s["ID"], s["LAST_STEP"])]
-        for s in finished
+        for s in over
         if (s["ID"], s["LAST_STEP"]) in ending_and_day_end_values
     }
     figures = store.comparison_figures([s["ID"] for s in sims])

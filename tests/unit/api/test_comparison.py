@@ -199,6 +199,23 @@ def test_a_sim_not_finished_stays_out_of_the_averages(sims, api):
     assert haiku["with_memory"]["average_usd"] == pytest.approx(10_400.0)
 
 
+def test_a_sim_stopped_with_its_account_at_zero_counts_with_what_it_ended_at(sims, api):
+    measurement(sims, 1, 10_300.0, model=HAIKU)
+    broke = measurement(sims, 2, None, model=HAIKU, status="stopped", day_two=-1.5)
+    sims.update(broke, STOP_REASON="account at zero")
+    repeats(sims, [10_100.0, 10_200.0], model=None)
+
+    market = only_market(api)
+
+    haiku = model_result(market, "claude-haiku-5-5")
+    assert haiku["with_memory"]["ending_values_usd"] == [10_300.0, -1.5]
+    assert haiku["verdict"] != "waiting"
+    assert not haiku["provisional"]
+    # Its last value stands to the test period's end.
+    [gap] = market["gap_over_time"]
+    assert gap["points"][-1]["gap_usd"] == pytest.approx(5_149.25 - 10_150.0)
+
+
 def test_the_verdict_waits_for_two_finished_repeats_on_each_side(sims, api):
     measurement(sims, 1, 10_300.0, model=HAIKU)
     measurement(sims, 2, None, model=HAIKU, status="running")
