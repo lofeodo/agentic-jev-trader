@@ -49,8 +49,9 @@ class NoSnapshot(LookupError):
 
 
 class MemoryStore(Protocol):
-    def sim(self, sim_id: int) -> dict:
-        """The sim's DATASET and SETTINGS. UnknownSim if there is none."""
+    def sim(self, sim_id: int, step: int | None = None) -> dict:
+        """The sim's DATASET and SETTINGS, read at most once for the lookups at `step` (no
+        step: read now). UnknownSim if there is none."""
 
     def snapshot(self, dataset: int, asset: str, step: int) -> dict:
         """The asset's snapshot at `step`: ASSET_CLASS, MEASUREMENTS, SITUATION_TEXT, and the
@@ -119,7 +120,7 @@ class InMemoryMemoryStore:
 
     # Reads
 
-    def sim(self, sim_id):
+    def sim(self, sim_id, step=None):
         if sim_id not in self.sims:
             raise UnknownSim(sim_id)
         return self.sims[sim_id]
