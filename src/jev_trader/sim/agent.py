@@ -32,6 +32,25 @@ Every full evaluation and every position review is stored as an episode on its d
 In the agent without memory the background holds no scorecard lines and no past episodes, and
 says nothing about their absence.
 
+**Calls at the same time** (spec appendix 11, section 5). A step has two parts. First every asset
+with a bar is asked about, all at the same time (`together.py`). Then, in the assets' order, the
+orders are placed and the decisions stored, so order numbers and records come out as if the
+assets had been asked about one after another. Which calls depend on which:
+
+- None depends on another asset's answer in the same step. A question is made from the asset's
+  own snapshot, the account and memory. An order placed waits for its asset's next bar: a $2,000
+  buy decided now takes its cash, and changes what the limits leave, only then. So account
+  value, cash, the loan, exposure, the open positions and the limits stay as they were when the
+  step's bars came. A forced close and the daily loss limit are settled before the first
+  question. Memory shows only earlier steps' decisions. What the agent keeps is per asset.
+- An asset's own calls do, so they stay in order: its screen, then memory's track records and
+  first search, the LLM's selection (its own calls and lookups in turn), the pick or action,
+  then the size, reduce or add.
+
+While assets are asked about, nothing changes the broker or what the agent keeps. A call that
+fails stops the step: calls under way are waited for, nothing more is asked, and nothing of the
+step is stored (an LLM selection under way runs to its end).
+
 What the agent keeps between steps, saved with the account so a resumed sim carries on the same:
 for each open position, the situation it was opened in and its journal (what was done at each
 of its bars). A position's bars are counted from the one it was opened in, bar 0.
@@ -78,6 +97,7 @@ from jev_trader.broker import (
 from jev_trader.jev.client import JevClient, JevReply
 from jev_trader.jev.full_evaluation import (
     NO_TRADE,
+    CandidateTrade,
     Evaluation,
     average_copies,
     candidate_trades,
@@ -108,6 +128,7 @@ from jev_trader.jev.reading import (
     size_option_name,
 )
 from jev_trader.llm.selection import (
+    Event,
     MemoryLookups,
     ReviewedPosition,
     Selection,
@@ -128,6 +149,7 @@ from jev_trader.sim.store import (
     ACTION_NOTHING,
     ACTION_REDUCE,
 )
+from jev_trader.sim.together import Others, ask_together
 from jev_trader.sim.tracing import Tracing, jev_reply_outputs
 
 _STEPS_LOADED_AT_ONCE = 96  # a day
@@ -182,29 +204,27 @@ class AgentWithoutMemory:
         self, step: int, broker: Broker, bars: dict[str, Bar]
     ) -> dict[str, list[dict]]:
         """Look at each asset once. Returns the rows this step stores, by table."""
-        rows: dict[str, list[dict]] = {
-            "MEMORY.DECISIONS": [],
-            "MEMORY.OUTCOMES": [],
-            "SIM.JEV_REQUESTS": [],
-            "SIM.LLM_EXCHANGES": [],
-            "SIM.CALLS": [],
-            "SIM.SIM_EVENTS": [],
-        }
+        rows = _no_rows()
         self._note_bars(step, broker, bars)
         open_ids = {str(p.position_id) for p in broker.positions.values()}
         self._positions = {k: v for k, v in self._positions.items() if k in open_ids}
         if not bars:
             return rows
         snapshots = self._snapshots_at(step)
+        looked_at = []
         for asset in sorted(bars):
-            looked_at = (
+            looking = (
                 self._position_at_step
                 if asset in broker.positions
                 else self._decision_at_step
             )
-            looked_at(
-                self, step, broker, asset, bars[asset], snapshots[asset], rows
-            ).run()
+            looked_at.append(
+                looking(self, step, broker, asset, bars[asset], snapshots[asset])
+            )
+        ask_together([one.ask for one in looked_at])
+        for one in looked_at:
+            one.act()
+            one.hand_over(rows)
         return rows
 
     @property
@@ -329,8 +349,23 @@ class AgentWithoutMemory:
         )
 
 
+def _no_rows() -> dict[str, list[dict]]:
+    return {
+        "MEMORY.DECISIONS": [],
+        "MEMORY.OUTCOMES": [],
+        "SIM.JEV_REQUESTS": [],
+        "SIM.LLM_EXCHANGES": [],
+        "SIM.CALLS": [],
+        "SIM.SIM_EVENTS": [],
+    }
+
+
 class _AssetAtStep:
-    """One asset looked at, at one step: what is asked of Jev and stored for it."""
+    """One asset looked at, at one step: what is asked of Jev and stored for it.
+
+    `ask` makes the asset's calls, at the same time as the other assets': it changes nothing
+    outside this object. `act` then places the order and stores the decision, one asset after
+    another, and `hand_over` adds the rows to the step's."""
 
     def __init__(
         self,
@@ -340,10 +375,12 @@ class _AssetAtStep:
         asset: str,
         bar: Bar,
         snapshot: Snapshot,
-        rows: dict[str, list[dict]],
     ):
         self.agent, self.step, self.broker, self.asset = agent, step, broker, asset
-        self.snapshot, self.rows = snapshot, rows
+        self.snapshot = snapshot
+        self.rows = _no_rows()
+        self.events: list[Event] = []  # the LLM selection's notable moments
+        self.others = Others()
         self.reading = agent.reading
         self.view = AssetView(
             asset_id=asset,
@@ -354,7 +391,33 @@ class _AssetAtStep:
             patterns=snapshot.patterns,
         )
 
+    def ask(self, others: Others) -> None:
+        """Ask everything this step asks about the asset."""
+        self.others = others
+        self._ask_in_order()
+
+    def _ask_in_order(self) -> None:
+        raise NotImplementedError
+
+    def act(self) -> None:
+        """Do what the answers say, and store the decision."""
+        raise NotImplementedError
+
+    def hand_over(self, rows: dict[str, list[dict]]) -> None:
+        """Add this asset's rows to the step's; events are numbered within the step."""
+        for table, new in self.rows.items():
+            rows[table] += new
+        stored = rows["SIM.SIM_EVENTS"]
+        for event in self.events:
+            number = 1 + sum(e["KIND"] == event.kind for e in stored)
+            stored.append(
+                records.event_row(
+                    self.agent.sim_id, self.step, event.kind, number, event.details
+                )
+            )
+
     def _ask(self, request: JevRequest, purpose: str) -> JevReply:
+        self.others.check()
         sim_id = self.agent.sim_id
         with self.agent.tracing.step(
             f"jev_{purpose}",
@@ -421,30 +484,54 @@ class _DecisionAtStep(_AssetAtStep):
         """What memory adds to the full evaluation's background: nothing, without memory."""
         return None
 
-    def run(self) -> None:
+    # What was asked: each stays None when it was not reached.
+    skipped_because: str | None = None
+    screen: JevReply | None = None
+    evaluation: Evaluation | None = None
+    trade: CandidateTrade | None = None  # the trade picked
+
+    def _ask_in_order(self) -> None:
         blocked_by = self.broker.entry_blocked_by(self.asset, self.snapshot.bars_left)
         if blocked_by is None and not (self.snapshot.typical_move or 0) > 0:
             blocked_by = NO_TYPICAL_MOVE
         if blocked_by is not None:
-            self._store_decision(str(blocked_by))
+            self.skipped_because = str(blocked_by)
             return
         account = self.agent.account_view(self.broker)
         playbook = self.agent.playbook
-        screen = self._ask(
+        self.screen = self._ask(
             self.reading.screen_request(self.view, account, playbook), "screen"
         )
-        if screen.noul("screen") < self.reading.risk.screen_cut_off:
-            self._store_decision(None, screen)
+        if self.screen.noul("screen") < self.reading.risk.screen_cut_off:
             return
         with self.agent.tracing.full_evaluation(
             self.agent.sim_id, self.step, self.asset
         ) as traced:
-            evaluation = self._pick(account)
-            action = ACTION_NOTHING
-            if evaluation.pick != NO_TRADE:
-                action = self._size_and_order(account, evaluation)
-            traced.result({"pick": evaluation.pick, "action": action})
-        self._store_decision(None, screen, evaluation, action)
+            self.evaluation = self._pick(account)
+            if self.evaluation.pick != NO_TRADE:
+                self._size(account, self.evaluation)
+            traced.result(
+                {
+                    "pick": self.evaluation.pick,
+                    "size_chosen": self.evaluation.size_chosen,
+                }
+            )
+
+    def act(self) -> None:
+        action = ACTION_NOTHING
+        if self.trade is not None:
+            action = self._enter(self.trade, self.evaluation)
+        row = records.decision_row(
+            self.agent.sim_id,
+            self.agent.dataset,
+            self.step,
+            self.asset,
+            self.skipped_because,
+            self.screen,
+            self.evaluation,
+            action,
+        )
+        self._store({**row, **records.selection_columns(self.selection)})
 
     def _pick(self, account: AccountView) -> Evaluation:
         self.memory = self._recall()
@@ -474,11 +561,11 @@ class _DecisionAtStep(_AssetAtStep):
             memories_relevant=fit,
         )
 
-    def _size_and_order(self, account: AccountView, evaluation: Evaluation) -> str:
-        """Ask the size, place the order, and say what was done: an entry, or nothing."""
-        trade = next(t for t in evaluation.candidates if t.name == evaluation.pick)
+    def _size(self, account: AccountView, evaluation: Evaluation) -> None:
+        """Ask the size of the trade picked."""
+        self.trade = next(t for t in evaluation.candidates if t.name == evaluation.pick)
         request = self.reading.size_request(
-            self.view, account, self.agent.playbook, trade, self.memory
+            self.view, account, self.agent.playbook, self.trade, self.memory
         )
         reply = self._ask(request, "size")
         evaluation.size_chosen, copies = self._chosen_size(reply, "size", account)
@@ -487,6 +574,9 @@ class _DecisionAtStep(_AssetAtStep):
             copies, rating={"score": score, "probabilities": levels}
         )
         evaluation.rating = score
+
+    def _enter(self, trade: CandidateTrade, evaluation: Evaluation) -> str:
+        """Place the order, and say what was done: an entry, or nothing."""
         order_id = self.broker.enter(
             self.asset,
             trade.direction,
@@ -501,25 +591,6 @@ class _DecisionAtStep(_AssetAtStep):
             return ACTION_ENTRY
         return ACTION_NOTHING
 
-    def _store_decision(
-        self,
-        skipped_because: str | None,
-        screen: JevReply | None = None,
-        evaluation: Evaluation | None = None,
-        action: str = ACTION_NOTHING,
-    ) -> None:
-        row = records.decision_row(
-            self.agent.sim_id,
-            self.agent.dataset,
-            self.step,
-            self.asset,
-            skipped_because,
-            screen,
-            evaluation,
-            action,
-        )
-        self._store({**row, **records.selection_columns(self.selection)})
-
 
 class _PositionAtStep(_AssetAtStep):
     """An open position: the position screen, then the position review."""
@@ -533,34 +604,64 @@ class _PositionAtStep(_AssetAtStep):
         """What memory adds to the position review's background: nothing, without memory."""
         return None
 
-    def run(self) -> None:
+    # What was asked: each stays None when it was not reached.
+    skipped_because: str | None = None
+    screen: JevReply | None = None
+    review: Review | None = None
+    position_view: PositionView | None = None
+
+    def __init__(self, *args):
+        super().__init__(*args)
         self.position = self.broker.positions[self.asset]
         self.record = self.agent.position_record(self.position)
         self.bar_number = self.agent.bars_since(self.asset, self.position.step_opened)
+
+    def _ask_in_order(self) -> None:
         closing = self._code_closing()
         if closing is not None:
-            self._store_decision(str(closing))
+            self.skipped_because = str(closing)
             return
         bars_left = self.snapshot.bars_left
         if bars_left == 0:  # a stock's last bar: only code acts on it
-            self._store_decision(str(RiskLimit.SESSION_END))
+            self.skipped_because = str(RiskLimit.SESSION_END)
             return
         end_of_session = bars_left == 1
         account = self.agent.account_view(self.broker)
-        position = self._position_view(end_of_session)
-        screen = None
+        position = self.position_view = self._position_view(end_of_session)
         if not end_of_session:
-            screen = self._ask(
+            self.screen = self._ask(
                 self.reading.position_screen_request(
                     self.view, account, self.agent.playbook, position
                 ),
                 "position_screen",
             )
-            if screen.noul("position_screen") < self.reading.risk.screen_cut_off:
-                self._store_decision(None, screen)
+            answer = self.screen.noul("position_screen")
+            if answer < self.reading.risk.screen_cut_off:
                 return
-        review, action = self._review(account, position)
-        self._store_decision(None, screen, review, action)
+        self.review = self._review(account, position)
+        if self.review.action == REDUCE:
+            self._reduce_share(account, position, self.review)
+        if self.review.action == ADD:
+            self._add_size(account, position, self.review)
+
+    def act(self) -> None:
+        action = ACTION_NOTHING
+        if self.review is not None:
+            action = self._order(self.review)
+        if action == ACTION_NOTHING:
+            self._journal(HOLD)
+        row = records.position_decision_row(
+            self.agent.sim_id,
+            self.agent.dataset,
+            self.step,
+            self.asset,
+            self.position.position_id,
+            self.skipped_because,
+            self.screen,
+            self.review,
+            action,
+        )
+        self._store({**row, **records.selection_columns(self.selection)})
 
     def _code_closing(self) -> ClosingReason | None:
         """Why code is already closing the position at this step, or None if it is not."""
@@ -592,10 +693,8 @@ class _PositionAtStep(_AssetAtStep):
             end_of_session=end_of_session,
         )
 
-    def _review(
-        self, account: AccountView, position: PositionView
-    ) -> tuple[Review, str]:
-        """Ask the action, then how much if it is a reduce or an add, and place the order."""
+    def _review(self, account: AccountView, position: PositionView) -> Review:
+        """Ask the action."""
         playbook = self.agent.playbook
         self.memory = self._recall(position)
         add_allowed = (
@@ -621,7 +720,7 @@ class _PositionAtStep(_AssetAtStep):
         fit = None
         if MEMORIES_RELEVANT in request.questions:
             fit = recorded[MEMORIES_RELEVANT] = reply.noul(MEMORIES_RELEVANT)
-        review = Review(
+        return Review(
             standing=position.standing(self.view.price),
             end_of_session=position.end_of_session,
             answers={**answers, **recorded},
@@ -629,16 +728,21 @@ class _PositionAtStep(_AssetAtStep):
             thesis_intact=thesis_intact,
             memories_relevant=fit,
         )
+
+    def _order(self, review: Review) -> str:
+        """Place the order the review asks for, and say what was done."""
         if review.action == CLOSE:
             self.broker.close(self.asset, self.step)
-            return review, ACTION_CLOSE
+            return ACTION_CLOSE
         if review.action == REDUCE:
-            return review, self._reduce(account, position, review)
+            return self._reduce(review)
         if review.action == ADD:
-            return review, self._add(account, position, review)
-        return review, ACTION_NOTHING
+            return self._add(review)
+        return ACTION_NOTHING
 
-    def _reduce(self, account: AccountView, position: PositionView, review: Review):
+    def _reduce_share(
+        self, account: AccountView, position: PositionView, review: Review
+    ) -> None:
         request = self.reading.reduce_request(
             self.view, account, self.agent.playbook, position, self.memory
         )
@@ -647,23 +751,29 @@ class _PositionAtStep(_AssetAtStep):
         copies = {q: reply.choice(q, names) for q in request.questions}
         review.answers.update(copies)
         review.reduce_share = reduce_share(average_copies(list(copies.values())))
+
+    def _reduce(self, review: Review) -> str:
         self.broker.reduce(
             self.asset, review.reduce_share * self.position.units, self.step
         )
         self._journal(
             REDUCE,
             share=review.reduce_share,
-            profit=review.reduce_share * position.profit,
+            profit=review.reduce_share * self.position_view.profit,
         )
         return ACTION_REDUCE
 
-    def _add(self, account: AccountView, position: PositionView, review: Review):
+    def _add_size(
+        self, account: AccountView, position: PositionView, review: Review
+    ) -> None:
         request = self.reading.add_request(
             self.view, account, self.agent.playbook, position, self.memory
         )
         reply = self._ask(request, "add")
         review.size_chosen, copies = self._chosen_size(reply, "add", account)
         review.answers.update(copies)
+
+    def _add(self, review: Review) -> str:
         order_id = self.broker.add(
             self.asset, review.size_chosen, self.step, self.snapshot.bars_left
         )
@@ -677,28 +787,6 @@ class _PositionAtStep(_AssetAtStep):
         self.record["journal"].append(
             {"bar": self.bar_number, "action": action, **details}
         )
-
-    def _store_decision(
-        self,
-        skipped_because: str | None,
-        screen: JevReply | None = None,
-        review: Review | None = None,
-        action: str = ACTION_NOTHING,
-    ) -> None:
-        if action == ACTION_NOTHING:
-            self._journal(HOLD)
-        row = records.position_decision_row(
-            self.agent.sim_id,
-            self.agent.dataset,
-            self.step,
-            self.asset,
-            self.position.position_id,
-            skipped_because,
-            screen,
-            review,
-            action,
-        )
-        self._store({**row, **records.selection_columns(self.selection)})
 
 
 # The agent with memory
@@ -743,6 +831,7 @@ class _Recalls(_AssetAtStep):
     def _recall_at(
         self, context: LookupContext, position: ReviewedPosition | None = None
     ) -> MemorySections:
+        self.others.check()
         lookups = self.agent.tracing.lookups(self.agent.lookups_at(context))
         track_records = tuple(
             lookups.track_record(pattern, direction)
@@ -752,6 +841,7 @@ class _Recalls(_AssetAtStep):
         first_search = lookups.search()
         if not first_search.episodes:
             return MemorySections(self.step, track_records, PastEpisodes.NONE_YET)
+        self.others.check()
         self.selection = self.agent.selector.select(
             Situation(
                 asset=self.asset,
@@ -784,12 +874,7 @@ class _Recalls(_AssetAtStep):
             records.llm_call_row(sim_id, step, asset, call, n)
             for n, call in enumerate(selection.calls, start=1)
         ]
-        events = self.rows["SIM.SIM_EVENTS"]
-        for event in selection.events:
-            number = 1 + sum(e["KIND"] == event.kind for e in events)
-            events.append(
-                records.event_row(sim_id, step, event.kind, number, event.details)
-            )
+        self.events += selection.events
 
 
 class _DecisionWithMemory(_Recalls, _DecisionAtStep):

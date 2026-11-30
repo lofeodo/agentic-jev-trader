@@ -7,8 +7,10 @@ memory's lookups and the rest (the sim's own work: the broker, the screens, buil
 
 `StepTimer.timed` wraps a service so every call to it counts toward one part. A call made inside
 another counts only toward the inner one (the LLM's selection calls memory's lookups itself: that
-time is memory's), so the parts always add up to the step's total. Calls between steps, such as
-reading the sim's bars before the first one, count toward no step.
+time is memory's). Time when calls for several assets are under way at once is shared equally
+between them (one second of two Jev calls side by side is one second of Jev; of a Jev call beside
+a lookup, half a second each), so the parts always add up to the step's total. Calls between
+steps, such as reading the sim's bars before the first one, count toward no step.
 
 Choices the spec leaves to the build:
 
@@ -22,6 +24,7 @@ Choices the spec leaves to the build:
 """
 
 import functools
+import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -65,9 +68,10 @@ class StepTimer:
     def __init__(self, clock: Callable[[], float] = time.perf_counter):
         self._clock = clock
         self._parts = dict.fromkeys(SERVICES, 0.0)
-        # For each call under way, the time taken by the calls made inside it.
-        self._inner: list[float] = []
-        self._started = clock()
+        # By thread, the parts of its calls under way, the innermost last.
+        self._under_way: dict[int, list[Part]] = {}
+        self._lock = threading.Lock()  # guards the parts and the calls under way
+        self._started = self._counted_to = clock()
 
     def timed[T](self, service: T, part: Part) -> T:
         """`service` with every call to one of its methods counted toward `part`."""
@@ -75,8 +79,9 @@ class StepTimer:
 
     def start(self) -> None:
         """A step begins: what was counted before it is dropped."""
-        self._parts = dict.fromkeys(SERVICES, 0.0)
-        self._started = self._clock()
+        with self._lock:
+            self._parts = dict.fromkeys(SERVICES, 0.0)
+            self._started = self._counted_to = self._clock()
 
     def finish(self, step: int) -> StepTime:
         total = self._clock() - self._started
@@ -86,15 +91,25 @@ class StepTimer:
     @contextmanager
     def counting(self, part: Part) -> Iterator[None]:
         """Count the time of the code inside toward `part`, less the calls counted inside it."""
-        began = self._clock()
-        self._inner.append(0.0)
+        thread = threading.get_ident()
+        with self._lock:
+            self._share_out()
+            self._under_way.setdefault(thread, []).append(part)
         try:
             yield
         finally:
-            took = self._clock() - began
-            self._parts[part] += took - self._inner.pop()
-            if self._inner:
-                self._inner[-1] += took
+            with self._lock:
+                self._share_out()
+                self._under_way[thread].pop()
+                if not self._under_way[thread]:
+                    del self._under_way[thread]
+
+    def _share_out(self) -> None:
+        """Count the time since this was last done toward the calls under way."""
+        now = self._clock()
+        took, self._counted_to = now - self._counted_to, now
+        for calls in self._under_way.values():
+            self._parts[calls[-1]] += took / len(self._under_way)
 
 
 class _Timed:

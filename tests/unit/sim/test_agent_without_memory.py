@@ -7,6 +7,7 @@ Prices sit at 100 and the typical move is $0.50, so the stop prices are 0.5%, 1%
 """
 
 import json
+import threading
 from dataclasses import replace
 
 import httpx2
@@ -100,6 +101,7 @@ def fake_jev(
     the reduce share and the add size by option name. "Does the reason still hold?" gets 0.8.
     """
     sent = []
+    one_at_a_time = threading.Lock()  # calls come from several threads
     pick = pick or {"no_trade": 1.0}
     size = size or {"size_40_percent": 1.0}
     action = action or {"hold": 1.0}
@@ -124,6 +126,10 @@ def fake_jev(
         return size
 
     def handler(request):
+        with one_at_a_time:
+            return answered(request)
+
+    def answered(request):
         body = json.loads(request.content)
         sent.append(body)
         result = answer(count("screen"))
@@ -809,10 +815,12 @@ def test_requests_and_answers_are_stored_word_for_word(screening_market):
     )
     assert len(rows) == SCREENS_ASKED
     assert {r["READING_VERSION"] for r in rows} == {version}
-    assert [opening + "\n\n" + r["BACKGROUND_AFTER_OPENING"] for r in rows] == [
-        body["state"] for body in sent
+    stored = [
+        (opening + "\n\n" + r["BACKGROUND_AFTER_OPENING"], r["QUESTIONS"]) for r in rows
     ]
-    assert [r["QUESTIONS"] for r in rows] == [body["questions"] for body in sent]
+    # A step's assets are asked about at the same time, so sent in either order.
+    received = [(body["state"], body["questions"]) for body in sent]
+    assert sorted(stored, key=str) == sorted(received, key=str)
     assert json.loads(rows[0]["ANSWER"])["answers"]["screen"]["noul"] == 0.3
 
 
@@ -894,7 +902,8 @@ def test_the_same_sim_sends_the_same_requests_every_time(screening_market):
         jev=second_jev,
     )
 
-    assert first == second
+    # A step's assets are asked about at the same time, so sent in either order.
+    assert sorted(first, key=str) == sorted(second, key=str)
 
 
 def test_a_call_failing_after_three_retries_stops_the_sim_and_it_can_resume(

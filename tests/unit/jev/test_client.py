@@ -1,6 +1,9 @@
 """One call to Jev through the real SDK, with hand-written fake answers (spec appendix 10, section 7)."""
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import httpx2
 import pytest
@@ -117,3 +120,31 @@ def test_the_key_never_appears_in_a_failure():
     with pytest.raises(JevFailed) as failed:
         client.ask(REQUEST)
     assert "stand-in-key" not in str(failed.value)
+
+
+def test_calls_made_at_the_same_time_each_count_their_own_retries():
+    # The second call is refused once and then answered, all while the first is under way.
+    first_sent, second_done = threading.Event(), threading.Event()
+    tries = []
+
+    def handler(request):
+        if json.loads(request.content)["state"] == "first":
+            first_sent.set()
+            second_done.wait(10)
+            return good()
+        tries.append(request)
+        return failing(503) if len(tries) == 1 else good()
+
+    client = JevClient(
+        load_jev_settings(),
+        api_key="stand-in-key",
+        transport=httpx2.MockTransport(handler),
+        backoff_seconds=0,
+    )
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(client.ask, replace(REQUEST, background="first"))
+        first_sent.wait(10)
+        second = client.ask(replace(REQUEST, background="second"))
+        second_done.set()
+
+    assert (first.result().retries, second.retries) == (0, 1)
