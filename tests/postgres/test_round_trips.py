@@ -23,14 +23,22 @@ from tests.postgres.wire import Line
 # long enough that one trip more or less is plain to see.
 DELAY = 0.3
 
+# How the read of an asset's own snapshot begins; other reads join the same table.
+SNAPSHOT_READ = "SELECT a.asset_class, s.measurements, s.situation_text FROM"
 
-def counts(statements: list) -> dict[str, int]:
+
+def sim_and_snapshot_reads(statements: list) -> dict[str, int]:
     """How many of `statements` read the sim's row, and how many an asset's snapshot."""
     texts = [text for text, _ in statements]
     return {
         "sim": sum("FROM sim.sims" in t for t in texts),
-        "snapshot": sum(t.startswith("SELECT a.asset_class, s.measure") for t in texts),
+        "snapshot": sum(t.startswith(SNAPSHOT_READ) for t in texts),
     }
+
+
+def assert_nothing_read_twice(statements: list) -> None:
+    repeated = {s: n for s, n in Counter(statements).items() if n > 1}
+    assert repeated == {}, f"read more than once in one step: {repeated}"
 
 
 def opened_through(line: Line, login: str):
@@ -116,9 +124,8 @@ def test_one_steps_memory_lookups_read_nothing_twice(
         later = lookups.track_record(sim, LATER, "ASSET_01", "hammer", "long")
         memory_db.close()
 
-    repeated = {s: n for s, n in Counter(one_step).items() if n > 1}
     assert one_step
-    assert repeated == {}, f"read more than once in one step: {repeated}"
+    assert_nothing_read_twice(one_step)
     assert later == Lookups(written.store).track_record(
         sim, LATER, "ASSET_01", "hammer", "long"
     )
@@ -147,9 +154,11 @@ def test_lookups_made_at_the_same_time_read_nothing_twice(
         statements = list(line.statements)
         memory_db.close()
 
-    assert counts(statements) == {"sim": 1, "snapshot": 2}  # a snapshot per asset
-    repeated = {s: n for s, n in Counter(statements).items() if n > 1}
-    assert repeated == {}, f"read more than once in one step: {repeated}"
+    assert sim_and_snapshot_reads(statements) == {
+        "sim": 1,
+        "snapshot": 2,
+    }  # a snapshot per asset
+    assert_nothing_read_twice(statements)
     stand_in = Lookups(written.store)
     assert answers == [
         stand_in.track_record(written.sim, NOW, asset, pattern, "long")
@@ -172,4 +181,4 @@ def test_a_new_step_reads_the_sim_and_the_snapshot_again(
         new_step = list(line.statements)
         memory_db.close()
 
-    assert counts(new_step) == {"sim": 1, "snapshot": 1}
+    assert sim_and_snapshot_reads(new_step) == {"sim": 1, "snapshot": 1}

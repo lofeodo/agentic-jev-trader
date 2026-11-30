@@ -24,8 +24,8 @@ during that step (a step's own records are written after its decisions), so each
   to another step, which reads them again.
 
 The agent looks at a step's assets side by side, so the same read can be asked for twice at
-once: the first reads, the others wait and get its answer. All reads take turns anyway, on the
-one connection.
+once: the first reads, the others wait and get its answer. So a lookup may wait behind another's
+read even for an answer already kept; reads take turns anyway, on the one connection.
 
 Answers are handed out as kept; callers only read them.
 """
@@ -104,7 +104,8 @@ class PostgresMemoryStore:
 
     def _once(self, sim: int, step: int, key: Hashable, read: Callable[[], object]):
         """`read()`'s answer, read only the first time `key` is asked at `step`; asked again
-        while it is being read, waits for it."""
+        while it is being read, waits for it. `read` runs with the lock held: it must not ask
+        for anything kept."""
         with self._lock:
             held = self._steps.get(sim)
             if held is None or held[0] != step:
