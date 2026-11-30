@@ -961,6 +961,59 @@ def test_a_practice_sim_stops_at_25_cents(screening_market):
         run_sim(store, screening_market, sim_id, jev=jev)
 
 
+def broke_after_one_stock_trade(store, market):
+    """A sim with $1.20 that buys both assets at step 151, the stock's first. The stock's $1
+    commission leaves about 20 cents, so code closes both, and closing the stock costs $1 more:
+    about -80 cents."""
+    jev, sent = fake_jev(
+        lambda n: 0.9,
+        pick={"long_tight_stop": 1.0},
+        size={"size_120_percent": 1.0},
+    )
+    sim_id = practice(store, market, starting_value=1.20, first_step=151)
+    return sim_id, jev, sent
+
+
+def test_a_sim_whose_account_is_at_zero_stops(screening_market):
+    store = InMemorySimStore()
+    sim_id, jev, _ = broke_after_one_stock_trade(store, screening_market)
+
+    result = run_sim(store, screening_market, sim_id, jev=jev)
+
+    sim = store.sim(sim_id)
+    assert (sim["STATUS"], sim["STOP_REASON"]) == ("stopped", "account at zero")
+    assert result.account_at_zero
+    assert result.ending_value <= 0
+    steps = store.rows("SIM.ACCOUNT_STEPS", sim_id)
+    last = max(steps, key=lambda row: row["STEP"])
+    # The step the money ran out is the last one run, and it is stored.
+    assert last["STEP"] == sim["LAST_COMPLETED_STEP"] < sim["LAST_STEP"]
+    assert last["ACCOUNT_VALUE"] <= 0 and last["EXPOSURE"] == 0
+    assert all(
+        r["ACCOUNT_VALUE"] > 0 or r["EXPOSURE"] > 0 for r in steps if r is not last
+    )
+    [event] = [
+        e
+        for e in store.rows("SIM.SIM_EVENTS", sim_id)
+        if e["KIND"] == "account at zero"
+    ]
+    assert event["STEP"] == last["STEP"]
+    assert store.duplicate_ids(sim_id) == {}
+
+
+def test_a_sim_stopped_with_its_account_at_zero_cannot_carry_on(screening_market):
+    store = InMemorySimStore()
+    sim_id, jev, sent = broke_after_one_stock_trade(store, screening_market)
+    run_sim(store, screening_market, sim_id, jev=jev)
+    asked = len(sent)
+
+    with pytest.raises(ValueError, match="account is at zero"):
+        run_sim(store, screening_market, sim_id, jev=jev)
+
+    assert store.sim(sim_id)["STOP_REASON"] == "account at zero"
+    assert len(sent) == asked
+
+
 def test_the_practice_sim_reports_its_share_of_yes_answers(screening_market):
     store = InMemorySimStore()
     # One screen in three says yes: 40 of the 120 asked, 33.3%, above the 30% rule.

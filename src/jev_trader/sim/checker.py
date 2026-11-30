@@ -48,7 +48,7 @@ from jev_trader.llm.models import load_model_settings
 from jev_trader.llm.settings import LlmSettings, load_call_settings
 from jev_trader.sim.market import DatasetInfo
 from jev_trader.sim.spending import SpendingSettings
-from jev_trader.sim.store import SimStore
+from jev_trader.sim.store import SimStore, StopReason
 
 KINDS = ("practice", "tuning", "build-up", "measurement", "free")
 VARIANTS = ("buy_hold", "memory_off", "memory_on")
@@ -166,11 +166,20 @@ def require_allowed(
 def check_resume(
     sim: dict, store: SimStore, settings: SpendingSettings
 ) -> list[Refusal]:
-    """The refusals that still apply when a stopped sim (its row, `sim`) is carried on: the
-    ceiling, with what is left under its cap, and the limit on sims in progress, itself left
-    out of both. The rest were checked when it started and have not changed."""
+    """The refusals that still apply when a stopped sim (its row, `sim`) is carried on: an
+    account at zero, the ceiling, with what is left under its cap, and the limit on sims in
+    progress, itself left out of the last two. The rest were checked when it started and have not changed."""
     if sim["VARIANT"] == "buy_hold":
         return []
+    if sim.get("STOP_REASON") == StopReason.ACCOUNT_AT_ZERO:
+        return [
+            Refusal(
+                "account_at_zero",
+                f"sim {sim['ID']} stopped because its account is at zero: it has nothing left "
+                "to trade with",
+                "start a new sim",
+            )
+        ]
     left = max(0.0, (sim.get("SPENDING_CAP") or 0.0) - store.spent(sim["ID"]))
     llm = (sim.get("SETTINGS") or {}).get("llm")
     return (

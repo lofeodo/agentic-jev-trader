@@ -321,6 +321,16 @@ def test_resuming_a_sim_is_refused_when_the_others_already_fill_the_limit():
     assert f"sim {stopped} " not in found.problem
 
 
+def test_a_sim_stopped_with_its_account_at_zero_is_refused_a_resume():
+    store = InMemorySimStore()
+    stopped = sim_in_progress(store, status="stopped")
+    store.update(stopped, STOP_REASON="account at zero")
+
+    [found] = check_resume(store.sim(stopped), store, SETTINGS)
+
+    assert found.code == "account_at_zero"
+
+
 def test_a_sim_left_running_when_killed_does_not_count_against_its_own_resume():
     store = InMemorySimStore()
     killed = sim_in_progress(store)
