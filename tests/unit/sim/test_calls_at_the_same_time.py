@@ -210,6 +210,45 @@ def test_a_call_that_fails_stops_the_sim_with_nothing_of_the_step_stored(
     assert asked_of_the_other == ["screen"]
 
 
+def test_an_llm_selection_under_way_stops_at_its_next_lookup_once_a_call_failed(
+    both_market,
+):
+    selecting = threading.Event()
+    lookups_made = []
+
+    class LooksOn(StandInSelector):
+        def select(self, situation, lookups, first_search):
+            selecting.set()
+            for _ in range(50):  # up to 5 seconds of looking further
+                time.sleep(0.1)
+                lookups.search()
+                lookups_made.append(situation.asset)
+            return super().select(situation, lookups, first_search)
+
+    def fails(asset, request):
+        if asset == STOCK:
+            selecting.wait(WAIT)
+            raise JevFailed("made-up failure")
+
+    store = InMemorySimStore()
+    sim_id = sim_with_memory(store, both_market)
+    store.sims[sim_id].update(FIRST_STEP=FIRST, LAST_STEP=FIRST)
+    lookups_at, _ = fake_memory([PAST])
+    jev, _ = fake_jev(lambda n: 0.9)
+
+    with pytest.raises(JevFailed, match="made-up failure"):
+        run_sim(
+            store,
+            both_market,
+            sim_id,
+            jev=Arranged(jev, fails),
+            lookups_at=lookups_at,
+            selector=LooksOn(),
+        )
+
+    assert len(lookups_made) < 50
+
+
 def test_a_sim_stopped_by_a_failed_call_resumes_to_the_same_records(both_market):
     def answers():
         return fake_jev(lambda n: 0.9, pick={"long_tight_stop": 1.0})[0]

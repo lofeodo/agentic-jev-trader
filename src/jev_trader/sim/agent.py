@@ -48,8 +48,9 @@ assets had been asked about one after another. Which calls depend on which:
   then the size, reduce or add.
 
 While assets are asked about, nothing changes the broker or what the agent keeps. A call that
-fails stops the step: calls under way are waited for, nothing more is asked, and nothing of the
-step is stored (an LLM selection under way runs to its end).
+fails stops the step, and nothing of it is stored: the other assets stop before their next
+request to Jev, memory lookup or LLM selection. Calls under way are waited for; an LLM selection
+under way stops at its next lookup.
 
 What the agent keeps between steps, saved with the account so a resumed sim carries on the same:
 for each open position, the situation it was opened in and its journal (what was done at each
@@ -149,7 +150,7 @@ from jev_trader.sim.store import (
     ACTION_NOTHING,
     ACTION_REDUCE,
 )
-from jev_trader.sim.together import Others, ask_together
+from jev_trader.sim.together import StopSignal, ask_together
 from jev_trader.sim.tracing import Tracing, jev_reply_outputs
 
 _STEPS_LOADED_AT_ONCE = 96  # a day
@@ -213,13 +214,13 @@ class AgentWithoutMemory:
         snapshots = self._snapshots_at(step)
         looked_at = []
         for asset in sorted(bars):
-            looking = (
+            kind = (
                 self._position_at_step
                 if asset in broker.positions
                 else self._decision_at_step
             )
             looked_at.append(
-                looking(self, step, broker, asset, bars[asset], snapshots[asset])
+                kind(self, step, broker, asset, bars[asset], snapshots[asset])
             )
         ask_together([one.ask for one in looked_at])
         for one in looked_at:
@@ -367,6 +368,13 @@ class _AssetAtStep:
     outside this object. `act` then places the order and stores the decision, one asset after
     another, and `hand_over` adds the rows to the step's."""
 
+    # What was asked, each None when it was not reached: why code asked nothing, the screen's
+    # answer, and with memory the memory sections and how the LLM chose the past episodes.
+    skipped_because: str | None = None
+    screen: JevReply | None = None
+    memory: MemorySections | None = None
+    selection: Selection | None = None
+
     def __init__(
         self,
         agent: AgentWithoutMemory,
@@ -380,7 +388,7 @@ class _AssetAtStep:
         self.snapshot = snapshot
         self.rows = _no_rows()
         self.events: list[Event] = []  # the LLM selection's notable moments
-        self.others = Others()
+        self.stop_signal = StopSignal()
         self.reading = agent.reading
         self.view = AssetView(
             asset_id=asset,
@@ -391,9 +399,9 @@ class _AssetAtStep:
             patterns=snapshot.patterns,
         )
 
-    def ask(self, others: Others) -> None:
+    def ask(self, stop_signal: StopSignal) -> None:
         """Ask everything this step asks about the asset."""
-        self.others = others
+        self.stop_signal = stop_signal
         self._ask_in_order()
 
     def _ask_in_order(self) -> None:
@@ -417,7 +425,7 @@ class _AssetAtStep:
             )
 
     def _ask(self, request: JevRequest, purpose: str) -> JevReply:
-        self.others.check()
+        self.stop_signal.check()
         sim_id = self.agent.sim_id
         with self.agent.tracing.step(
             f"jev_{purpose}",
@@ -475,20 +483,12 @@ class _AssetAtStep:
 class _DecisionAtStep(_AssetAtStep):
     """An asset with no position: the screen, then the full evaluation."""
 
-    # The full evaluation's memory sections, and how the LLM chose its past episodes: both
-    # None without memory.
-    memory: MemorySections | None = None
-    selection: Selection | None = None
+    evaluation: Evaluation | None = None
+    trade: CandidateTrade | None = None  # the trade picked
 
     def _recall(self) -> MemorySections | None:
         """What memory adds to the full evaluation's background: nothing, without memory."""
         return None
-
-    # What was asked: each stays None when it was not reached.
-    skipped_because: str | None = None
-    screen: JevReply | None = None
-    evaluation: Evaluation | None = None
-    trade: CandidateTrade | None = None  # the trade picked
 
     def _ask_in_order(self) -> None:
         blocked_by = self.broker.entry_blocked_by(self.asset, self.snapshot.bars_left)
@@ -595,18 +595,6 @@ class _DecisionAtStep(_AssetAtStep):
 class _PositionAtStep(_AssetAtStep):
     """An open position: the position screen, then the position review."""
 
-    # The position review's memory sections, and how the LLM chose its past reviews: both
-    # None without memory.
-    memory: MemorySections | None = None
-    selection: Selection | None = None
-
-    def _recall(self, position: PositionView) -> MemorySections | None:
-        """What memory adds to the position review's background: nothing, without memory."""
-        return None
-
-    # What was asked: each stays None when it was not reached.
-    skipped_because: str | None = None
-    screen: JevReply | None = None
     review: Review | None = None
     position_view: PositionView | None = None
 
@@ -615,6 +603,10 @@ class _PositionAtStep(_AssetAtStep):
         self.position = self.broker.positions[self.asset]
         self.record = self.agent.position_record(self.position)
         self.bar_number = self.agent.bars_since(self.asset, self.position.step_opened)
+
+    def _recall(self, position: PositionView) -> MemorySections | None:
+        """What memory adds to the position review's background: nothing, without memory."""
+        return None
 
     def _ask_in_order(self) -> None:
         closing = self._code_closing()
@@ -831,8 +823,9 @@ class _Recalls(_AssetAtStep):
     def _recall_at(
         self, context: LookupContext, position: ReviewedPosition | None = None
     ) -> MemorySections:
-        self.others.check()
-        lookups = self.agent.tracing.lookups(self.agent.lookups_at(context))
+        lookups = self.stop_signal.checked(
+            self.agent.tracing.lookups(self.agent.lookups_at(context))
+        )
         track_records = tuple(
             lookups.track_record(pattern, direction)
             for pattern in self.snapshot.recent_patterns
@@ -841,7 +834,7 @@ class _Recalls(_AssetAtStep):
         first_search = lookups.search()
         if not first_search.episodes:
             return MemorySections(self.step, track_records, PastEpisodes.NONE_YET)
-        self.others.check()
+        self.stop_signal.check()
         self.selection = self.agent.selector.select(
             Situation(
                 asset=self.asset,

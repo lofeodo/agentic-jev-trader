@@ -7,16 +7,17 @@ memory's lookups and the rest (the sim's own work: the broker, the screens, buil
 
 `StepTimer.timed` wraps a service so every call to it counts toward one part. A call made inside
 another counts only toward the inner one (the LLM's selection calls memory's lookups itself: that
-time is memory's). Time when calls for several assets are under way at once is shared equally
-between them (one second of two Jev calls side by side is one second of Jev; of a Jev call beside
-a lookup, half a second each), so the parts always add up to the step's total. Calls between
-steps, such as reading the sim's bars before the first one, count toward no step.
+time is memory's), so the parts always add up to the step's total. Calls between steps, such as
+reading the sim's bars before the first one, count toward no step.
 
 Choices the spec leaves to the build:
 
 - The lines go out with the sim's other progress lines (`run_sim`'s `report`): the terminal for
   the command, `logs/sims/sim-<id>.log` for a job the API starts on this computer, the Job's
   output (`kubectl logs`) in the kind cluster. A run ends with the average of its steps.
+- Time when calls for several assets are under way at once is shared equally between them: one
+  second of two Jev calls side by side is one second of Jev; of a Jev call beside a lookup, half
+  a second each.
 - A step's time runs from the start of its work to the end of its write. A sim that stores many
   steps at once (the holding sim) has its write in the step it happens at.
 - What a sim reads once before its first step (its bars, its settings, a copy of memory) is in

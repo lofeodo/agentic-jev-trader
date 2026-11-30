@@ -23,6 +23,11 @@ $0.017 for sim 603, $0.033 for sim 701. LangSmith tracing was on for both (`LANG
 0.00 s a step. The memory server
 reads Snowflake too, so on Snowflake its 1.94 s is mostly database time on the server's side.
 
+The "after" runs also ask about a step's assets at the same time (appendix 11, section 5), which
+the "before" runs did not: time when several calls are under way at once is counted once, shared
+between their parts. So Jev, LLM and memory shrink for that reason too; the database part compares
+like for like.
+
 What counts toward no step: what a sim reads once before its first step (its bars, its
 settings, its copy of memory). The command's own `Seconds a step` line includes it, so it is
 written down beside each run too. LangSmith tracing time falls in "rest": run the before and
