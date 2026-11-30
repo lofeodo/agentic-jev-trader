@@ -28,8 +28,6 @@ from tests.postgres.scripted_sims import (
 from tests.postgres.wire import Line
 from tests.unit.sim.conftest import STOCK
 
-pytestmark = pytest.mark.dormant
-
 # The last steps of the sim's two days.
 FIRST_DAY_ENDS, SECOND_DAY_ENDS = 192, 288
 
