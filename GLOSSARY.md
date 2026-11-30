@@ -121,7 +121,7 @@ A short sim in the development period, made to adjust how the agent behaves befo
 _Avoid_: Tuning run, calibration run, experiment, dry run
 
 **Build-up sim**:
-A sim in the development period whose purpose is to fill a memory with episodes and a scorecard. It trades as the `memory_off` variant does, reading no memory, and its results never count toward a conclusion. It saves every 14 sim days; other sims save at least once a sim day.
+A sim in the development period whose purpose is to fill a memory with episodes and a scorecard. It trades as the `memory_off` variant does, reading no memory, and its results never count toward a conclusion.
 _Avoid_: Build-up run, seeding run, training run, warm-up run
 
 **Free sim**:
@@ -133,7 +133,7 @@ A free sim's second sim, asked for with the New trading sim form's tick box: the
 _Avoid_: Twin, pair, other side
 
 **Spending cap**:
-The amount of spending on Jev and LLM calls at which code stops a sim, once the current step has ended. It counts money paid for model calls, never trading losses. Calls a sim paid for since its last save are not counted when it is stopped before the next one. A sim stopped by its spending cap can be resumed under a new one.
+The amount of spending on Jev and LLM calls at which code stops a sim, once the current step has ended. It counts money paid for model calls, never trading losses. When a sim is killed, stopped by hand or stopped by a failing model, the calls it paid for since its last save are not counted. A sim stopped by its spending cap can be resumed under a new one.
 _Avoid_: Call budget, run budget, dollar cap
 
 **Spending ceiling**:

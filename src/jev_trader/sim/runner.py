@@ -350,12 +350,13 @@ class SaveRule:
     """When a running sim saves (spec appendix 11, section 3): the one place that decides it.
 
     `due` is asked after each step, with the step after it (None at the sim's last step) and what
-    the steps since the last save produced. A save is due at the last step run of each `days_per_save`
-    sim days (a day's last steps are skipped when no asset has a bar), the sim's last step included:
-    of each day, or for a build-up sim of the clock's days 1 to 14, 15 to 28 and so on. With memory,
-    also at once when memory may show more: a decision's outcomes became known, or one more price
-    of a decision whose outcomes already were. The agent recalls its own decisions from what is
-    saved, so it recalls what it would have recalled saving every step.
+    the steps since the last save produced. A save is due at the last step run of each sim day (a
+    day's last steps are skipped when no asset has a bar), the sim's last step included. A build-up
+    sim saves at the end of `days_per_save` days instead: the clock's days 1 to 14, 15 to 28 and so
+    on (decided on issue #272, later than the spec). With memory, a save is also due at once when
+    memory may show more: a decision's outcomes became known, or one more price of a decision whose
+    outcomes already were. The agent recalls its own decisions from what is saved, so it recalls
+    what it would have recalled saving every step.
 
     `outcomes` is what the agent with memory waits to hear of its decisions (None without memory).
     `steps_per_write` replaces the rule by a count, for the holding sim.
@@ -370,10 +371,10 @@ class SaveRule:
             return True
         if self.steps_per_write is not None:
             return batch.steps >= self.steps_per_write
-        days_end = self._days_of(next_step) != self._days_of(step)
+        days_end = self._stretch_of(next_step) != self._stretch_of(step)
         return days_end or self._memory_shows_more(batch)
 
-    def _days_of(self, step: int) -> int:
+    def _stretch_of(self, step: int) -> int:
         """Which stretch of `days_per_save` days the step belongs to."""
         return (day_of(step) - 1) // self.days_per_save
 
