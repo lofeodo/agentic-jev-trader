@@ -431,14 +431,6 @@ def test_the_command_starts_a_practice_sim_with_the_model_named(command, monkeyp
     assert sim["SETTINGS"]["llm"]["model"] == "openai:glm-5.3-flash"
 
 
-def test_the_command_takes_no_model_for_a_practice_sim_without_memory(command, capsys):
-    with pytest.raises(SystemExit):
-        main(["practice", "--dataset", "7", "--model", "glm-5.3-flash"])
-
-    assert "--model needs --memory-from" in capsys.readouterr().err
-    assert not command.sims
-
-
 def test_the_command_prints_why_a_memory_is_refused(command, capsys):
     first_day = left_memory(command, kind="practice", decided_at=(100,))
 

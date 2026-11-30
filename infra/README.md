@@ -45,7 +45,7 @@ which runs and restarts programs). Its pieces sit beside the database's, apart f
   variables named `TF_VAR_<variable>` (the names in `terraform/kubernetes/variables.tf`) and
   are sent to the cluster without Terraform keeping a copy (write-only attributes), so its
   state file never holds them. After changing a secret's value, raise `secrets_revision` by
-  one, or Terraform does not send it. The ZAI key (the benchmark, on this computer only) and
+  one, or Terraform does not send it. The ZAI key (the benchmark and practice sims, on this computer only) and
   the LangSmith key (optional tracing) do not enter the cluster. `deploy.py` runs this part
   with the real values from `.env` (the address, the four passwords and the keys, all as
   `TF_VAR_*`, none on its command line) and the images of the current commit, keeping the
