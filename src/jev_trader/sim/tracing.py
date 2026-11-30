@@ -22,7 +22,8 @@ Choices the spec leaves to the build:
 - A full evaluation's trace starts after its screen said yes and holds the pick and the size
   (each Jev request a step of its own, with its background, questions and reply), and with
   memory each memory lookup (code's and the LLM's) and the LLM's selection. Its result is the
-  pick and what was done.
+  pick and the size Jev chose: the order is placed once every asset of the step has been asked
+  about (`agent.py`), after the trace has ended.
 - No trace link is kept on an episode yet: no table has a column for it, and nothing reads it.
 """
 
