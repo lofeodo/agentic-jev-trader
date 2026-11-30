@@ -112,7 +112,7 @@ class Lookups:
             _check("position_direction", position_direction or "", DIRECTIONS)
         elif filters.standing != "any":
             raise NotAllowed("standing is only for a position review.")
-        row = self.store.sim(sim)
+        row = self.store.sim(sim, step)
         settings = SearchSettings.of_sim(row["SETTINGS"])
         current = self.store.snapshot(row["DATASET"], asset, step)
         query = Query(
@@ -153,7 +153,7 @@ class Lookups:
     def read(self, sim: int, step: int, episode_ids: Sequence[str]) -> Episodes:
         if not 1 <= len(episode_ids) <= MOST_READ:
             raise NotAllowed(f"episode_ids must hold 1 to {MOST_READ} IDs.")
-        settings = self.store.sim(sim)["SETTINGS"]
+        settings = self.store.sim(sim, step)["SETTINGS"]
         found = self._episodes(
             sim, step, list(episode_ids), journals=True, settings=settings
         )
@@ -195,7 +195,7 @@ class Lookups:
         self, sim: int, step: int, asset: str, pattern: str, direction: str
     ) -> TrackRecord:
         _check("direction", direction, DIRECTIONS)
-        row = self.store.sim(sim)
+        row = self.store.sim(sim, step)
         settings = (row["SETTINGS"] or {}).get("track_record") or {}
         low, high = volume_cut_offs(row["SETTINGS"])
         current = self.store.snapshot(row["DATASET"], asset, step)
