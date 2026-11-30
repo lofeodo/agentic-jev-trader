@@ -46,12 +46,26 @@ from jev_trader.dataset.bars import STEPS_PER_DAY
 from jev_trader.jev.reading import size_option_name
 from jev_trader.memory.scorecard import NO_PATTERN, Tally
 from jev_trader.sim.clock import day_of
-from jev_trader.sim.store import ACTION_ENTRY, KIND_FULL_EVALUATION
+from jev_trader.sim.store import (
+    ACTION_ENTRY,
+    KIND_FULL_EVALUATION,
+    KIND_POSITION_SCREEN,
+)
 
 HOURS_PER_STEP = 0.25
 DAYS_PER_YEAR = 365
 # Reasons a look was ruled out that are not risk limits.
-NOT_A_LIMIT = frozenset({"no_typical_move"})
+NOT_A_LIMIT = frozenset({"no_typical_move", "sim_ended"})
+
+
+def _skipped_by_a_limit(decision: dict) -> bool:
+    """Whether a risk limit ruled the look out. A position a forced close is closing was not."""
+    why = decision.get("SKIPPED_BECAUSE")
+    if why == "forced_close" and decision["KIND"] == KIND_POSITION_SCREEN:
+        return False
+    return bool(why) and why not in NOT_A_LIMIT
+
+
 ENDINGS = {
     "jev": "Jev chose to close it",
     "stop_price": "Its stop price was reached",
@@ -621,11 +635,7 @@ def _trader(book: _Book, sim: Sim) -> MeasurementGroup:
     entries = sum(1 for d in evaluations if d["ACTION"] == ACTION_ENTRY)
     to_evaluation = _ratio(len(evaluations), len(screens))
     to_trade = _ratio(entries, len(evaluations))
-    skipped = sum(
-        1
-        for d in book.decisions
-        if d.get("SKIPPED_BECAUSE") and d["SKIPPED_BECAUSE"] not in NOT_A_LIMIT
-    )
+    skipped = sum(1 for d in book.decisions if _skipped_by_a_limit(d))
     blocked = sum(
         1
         for d in evaluations

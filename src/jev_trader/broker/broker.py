@@ -413,6 +413,13 @@ class Broker:
             if asset not in already_closing
         ]
 
+    def forced_close_waiting(self, asset: str | None = None) -> bool:
+        """Whether a forced close is waiting for its next bar: of `asset`, or of any position."""
+        return any(
+            o.reason is ClosingReason.FORCED_CLOSE and asset in (None, o.asset)
+            for o in self._waiting
+        )
+
     def reduce(self, asset: str, units: float, step: int) -> int:
         """Close `units` of the open position, which stays open at a smaller size."""
         self._require_position(asset)
@@ -617,7 +624,7 @@ class Broker:
         False, with the limit recorded in `blocked_orders`, if the limits leave nothing of it.
         """
         self._update_daily_loss()
-        if self._forced_close_waiting():
+        if self.forced_close_waiting():
             amount, limited_by = 0.0, RiskLimit.FORCED_CLOSE
         elif self.daily_loss_reached:
             amount, limited_by = 0.0, RiskLimit.DAILY_LOSS
@@ -649,7 +656,7 @@ class Broker:
     ) -> RiskLimit | None:
         if self.risk is None:
             return None
-        if self._forced_close_waiting():
+        if self.forced_close_waiting():
             return RiskLimit.FORCED_CLOSE
         if self.asset_classes[asset] is AssetClass.STOCK:
             if bars_left is None:
@@ -665,9 +672,6 @@ class Broker:
                 return RiskLimit.SESSION_END
         self._update_daily_loss()
         return RiskLimit.DAILY_LOSS if self.daily_loss_reached else None
-
-    def _forced_close_waiting(self) -> bool:
-        return any(o.reason is ClosingReason.FORCED_CLOSE for o in self._waiting)
 
     def _update_daily_loss(self) -> None:
         """Once reached, the daily loss limit stays reached until midnight UTC."""

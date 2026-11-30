@@ -2527,25 +2527,6 @@
 # name: test_scenario[forced_close]
   dict({
     'memory_lookups': list([
-      tuple(
-        'search',
-        dict({
-        }),
-      ),
-      tuple(
-        'search',
-        dict({
-          'asset': 'same_asset',
-          'standing': 'at_a_loss',
-        }),
-      ),
-      tuple(
-        'read',
-        list([
-          '1-1976-ASSET_01',
-          '1-1636-ASSET_01',
-        ]),
-      ),
     ]),
     'orders': list([
       dict({
@@ -2570,164 +2551,43 @@
         'UNITS': None,
         'VALUE': None,
       }),
-      dict({
-        'AMOUNT_AFTER_TRIMMING': None,
-        'AMOUNT_CHOSEN': None,
-        'COMMISSION_OR_TRADING_FEE': None,
-        'DECISION': '1-2056-ASSET_01',
-        'ID': '1-2056-ASSET_01-4',
-        'INSTRUMENT': 'ASSET_01_SPOT',
-        'KIND': 'close',
-        'LIMITED_BY': None,
-        'POSITION': 2,
-        'PRICE': None,
-        'PRICE_BEFORE_SLIPPAGE': None,
-        'REASON': 'jev',
-        'SIDE': None,
-        'SIM': 1,
-        'SLIPPAGE_COST': None,
-        'STATUS': 'waiting',
-        'STEP_CARRIED_OUT': None,
-        'STEP_DECIDED': 2056,
-        'UNITS': None,
-        'VALUE': None,
-      }),
     ]),
     'records': dict({
       'MEMORY.DECISIONS': list([
         dict({
-          'ACTION': 'close',
-          'ANSWERS': dict({
-            'action_1': dict({
-              'close': 0.51,
-              'hold': 0.37,
-              'reduce': 0.12,
-            }),
-            'action_2': dict({
-              'close': 0.55,
-              'hold': 0.34,
-              'reduce': 0.11,
-            }),
-            'action_3': dict({
-              'close': 0.57,
-              'hold': 0.35,
-              'reduce': 0.08,
-            }),
-            'action_4': dict({
-              'close': 0.56,
-              'hold': 0.34,
-              'reduce': 0.1,
-            }),
-            'action_5': dict({
-              'close': 0.57,
-              'hold': 0.32,
-              'reduce': 0.11,
-            }),
-            'memories_relevant': 0.31,
-            'thesis_intact': 0.14,
-          }),
+          'ACTION': 'nothing',
+          'ANSWERS': None,
           'ASSET': 'ASSET_01',
           'CANDIDATE_TRADES': None,
           'DATASET': 1,
-          'END_OF_SESSION': False,
-          'EPISODES_SHOWN': list([
-            dict({
-              'episode_id': '1-1556-ASSET_01',
-              'from_first_search': True,
-              'label': 'E1',
-              'merged_rank': 1,
-              'opened': False,
-              'text_rank': 1,
-              'vector_rank': 1,
-            }),
-            dict({
-              'episode_id': '1-1976-ASSET_01',
-              'from_first_search': True,
-              'label': 'E2',
-              'merged_rank': 2,
-              'opened': False,
-              'text_rank': 2,
-              'vector_rank': 2,
-            }),
-            dict({
-              'episode_id': '1-1636-ASSET_01',
-              'from_first_search': True,
-              'label': 'E3',
-              'merged_rank': 3,
-              'opened': False,
-              'text_rank': 3,
-              'vector_rank': 3,
-            }),
-            dict({
-              'episode_id': '1-1836-ASSET_01',
-              'from_first_search': True,
-              'label': 'E4',
-              'merged_rank': 4,
-              'opened': False,
-              'text_rank': 4,
-              'vector_rank': 4,
-            }),
-            dict({
-              'episode_id': '1-1756-ASSET_01',
-              'from_first_search': True,
-              'label': 'E5',
-              'merged_rank': 5,
-              'opened': False,
-              'text_rank': 5,
-              'vector_rank': 5,
-            }),
-          ]),
+          'END_OF_SESSION': None,
+          'EPISODES_SHOWN': None,
           'FIRST_WRITTEN_BY': 1,
           'ID': '1-2056-ASSET_01',
-          'JEV_VERSION': 'jev-1.14.0',
-          'KIND': 'position_review',
+          'JEV_VERSION': None,
+          'KIND': 'position_screen',
           'LIMITED_BY': None,
           'LIMIT_HIT': None,
-          'LLM_MODEL': 'claude-haiku-5-5',
-          'LLM_NOTE': 'Only same-asset episodes at a loss; E2 matches European hours and down long-term trend. E3 is the closest at-a-loss analogue, though its position size and stop distance differ.',
-          'LOOKUPS': list([
-            dict({
-              'episode_ids': tuple(
-                '1-1976-ASSET_01',
-                '1-1636-ASSET_01',
-              ),
-              'inputs': dict({
-                'asset': 'same_asset',
-                'standing': 'at_a_loss',
-              }),
-              'refused': None,
-              'tool': 'search_episodes',
-            }),
-          ]),
-          'MEMORIES_RELEVANT': 0.31,
+          'LLM_MODEL': None,
+          'LLM_NOTE': None,
+          'LOOKUPS': None,
+          'MEMORIES_RELEVANT': None,
           'OUTCOMES_KNOWN_FROM': None,
-          'PICK': 'close',
+          'PICK': None,
           'POSITION': 2,
-          'PROMPT_VERSION': 'd89f938ddeb7',
+          'PROMPT_VERSION': None,
           'RATING': None,
           'REDUCE_SHARE': None,
-          'SCREEN_ANSWER': 0.57,
-          'SELECTED': list([
-            '1-1976-ASSET_01',
-            '1-1636-ASSET_01',
-          ]),
+          'SCREEN_ANSWER': None,
+          'SELECTED': None,
           'SIM': 1,
           'SIZE_AFTER_TRIMMING': None,
           'SIZE_CHOSEN': None,
-          'SKIPPED_BECAUSE': None,
-          'STANDING': dict({
-            'bars_open': 2,
-            'best': -93.70830431288351,
-            'direction': 'long',
-            'percent': -3.2421727490124876,
-            'profit': -1232.0256446247454,
-            'put_in': 38000.0,
-            'stop_distance': 0.015989756965614665,
-            'worst': -1232.0256446247454,
-          }),
+          'SKIPPED_BECAUSE': 'forced_close',
+          'STANDING': None,
           'STEP': 2056,
-          'THESIS_INTACT': 0.14,
-          'TIER': 2,
+          'THESIS_INTACT': None,
+          'TIER': 0,
         }),
       ]),
       'MEMORY.OUTCOMES': list([
@@ -2746,465 +2606,12 @@
         }),
       ]),
       'SIM.CALLS': list([
-        dict({
-          'ASSET': 'ASSET_01',
-          'CACHED_TOKENS': None,
-          'COST_USD': 5.8128e-05,
-          'DECISION': '1-2056-ASSET_01',
-          'ERROR': None,
-          'ID': '1-2056-ASSET_01-position_screen',
-          'MODEL': 'jev-1.14.0',
-          'PURPOSE': 'position_screen',
-          'RETRIES': 0,
-          'SERVICE': 'jev',
-          'SIM': 1,
-          'STEP': 2056,
-          'THINKING_TOKENS': None,
-          'TOKENS_IN': 1384,
-          'TOKENS_OUT': 21,
-        }),
-        dict({
-          'ASSET': 'ASSET_01',
-          'CACHED_TOKENS': 0,
-          'COST_USD': 0.0006756,
-          'DECISION': '1-2056-ASSET_01',
-          'ERROR': None,
-          'ID': '1-2056-ASSET_01-select-1',
-          'MODEL': 'claude-haiku-5-5',
-          'PURPOSE': 'select',
-          'RETRIES': 0,
-          'SERVICE': 'anthropic',
-          'SIM': 1,
-          'STEP': 2056,
-          'THINKING_TOKENS': 223,
-          'TOKENS_IN': 5236,
-          'TOKENS_OUT': 304,
-        }),
-        dict({
-          'ASSET': 'ASSET_01',
-          'CACHED_TOKENS': 5232,
-          'COST_USD': 0.00018822,
-          'DECISION': '1-2056-ASSET_01',
-          'ERROR': None,
-          'ID': '1-2056-ASSET_01-select-2',
-          'MODEL': 'claude-haiku-5-5',
-          'PURPOSE': 'select',
-          'RETRIES': 0,
-          'SERVICE': 'anthropic',
-          'SIM': 1,
-          'STEP': 2056,
-          'THINKING_TOKENS': 0,
-          'TOKENS_IN': 5891,
-          'TOKENS_OUT': 140,
-        }),
-        dict({
-          'ASSET': 'ASSET_01',
-          'CACHED_TOKENS': None,
-          'COST_USD': 0.000109494,
-          'DECISION': '1-2056-ASSET_01',
-          'ERROR': None,
-          'ID': '1-2056-ASSET_01-action',
-          'MODEL': 'jev-1.14.0',
-          'PURPOSE': 'action',
-          'RETRIES': 0,
-          'SERVICE': 'jev',
-          'SIM': 1,
-          'STEP': 2056,
-          'THINKING_TOKENS': None,
-          'TOKENS_IN': 2607,
-          'TOKENS_OUT': 228,
-        }),
       ]),
       'SIM.CHARGES': list([
       ]),
       'SIM.JEV_REQUESTS': list([
-        dict({
-          'ANSWER': '{"model":"jev-1.14.0","answers":{"position_screen":{"type":"noul","noul":0.57}},"usage":{"input_tokens":1384,"output_tokens":21}}',
-          'ASSET': 'ASSET_01',
-          'BACKGROUND_AFTER_OPENING': '''
-            # The account now
-            Account value: $8,823.
-            Cash: -$28,038. Loan: $28,038.
-            Open positions: 1, worth $36,861.
-            It may hold up to $17,646 in positions (2 times account value), so $0 more.
-            
-            # Other open positions
-            None.
-            
-            # The position: ASSET_01 (crypto)
-            Long, $38,000, opened 2 bars ago at an entry price of $99.76.
-            Stop price: $95.22, fixed. Code sells there. It is 1.6% below the last price.
-            Now: the position is worth $36,861. Closing it now would leave -$1,232 (-3.2%) after trading costs. At best it was -$94, at worst -$1,232.
-            Situation when it was opened: Crypto, European hours (bar 37 of 96). Patterns in the last 4 bars: none. Latest hourly bar: none. Latest daily bar: none. Last 8 bars: five up, three down; this bar is a small down bar closing mid-range. Short-term trend up (0.8 typical moves above the 20-bar average). Long-term trend up (0.1 above the 20-day average). Volume average (1.0 times normal). Price is 1.4 above the day's average price, 0.4 below the day's high, 3.3 above the day's low, and 0.7 above the previous day's high. Typical move: 0.1% of price.
-            Since then: bars 0 to 1 hold.
-            
-            # The asset now: ASSET_01 (crypto)
-            Last price: $96.77. Typical move in one bar: $0.29.
-            Crypto, European hours (bar 40 of 96). Patterns in the last 4 bars: none. Latest hourly bar: none. Latest daily bar: none. Last 8 bars: four up, four down; this bar is a large down bar closing at its low. Short-term trend down (9.4 typical moves below the 20-bar average). Long-term trend down (3.8 below the 20-day average). Volume average (1.0 times normal). Price is 9.5 below the day's average price, 10.3 below the day's high, 0.1 above the day's low, and 9.9 below the previous day's high. Typical move: 0.3% of price.
-          ''',
-          'DECISION': '1-2056-ASSET_01',
-          'ID': '1-2056-ASSET_01-position_screen',
-          'JEV_VERSION': 'jev-1.14.0',
-          'PURPOSE': 'position_screen',
-          'QUESTIONS': dict({
-            'position_screen': dict({
-              'instructions': 'Does the position in ASSET_01 call for action now? Only a hard move against it on volume well above normal, the price near its stop price, a strong bar back against it after it had gone its way, or a good gain that has stopped moving counts. Drifting its way, choppy small bars and average volume do not. Most positions at most steps need no action.',
-              'type': 'noul',
-            }),
-          }),
-          'READING_VERSION': '897d78bcb9f6',
-          'SIM': 1,
-          'STEP': 2056,
-        }),
-        dict({
-          'ANSWER': '{"model":"jev-1.14.0","answers":{"action_1":{"type":"choice","choice":"close","confidence":0.26,"probabilities":{"close":0.51,"reduce":0.12,"hold":0.37}},"action_2":{"type":"choice","choice":"close","confidence":0.33,"probabilities":{"close":0.55,"reduce":0.11,"hold":0.34}},"action_3":{"type":"choice","choice":"close","confidence":0.35,"probabilities":{"reduce":0.08,"close":0.57,"hold":0.35}},"action_4":{"type":"choice","choice":"close","confidence":0.34,"probabilities":{"close":0.56,"hold":0.34,"reduce":0.1}},"action_5":{"type":"choice","choice":"close","confidence":0.35,"probabilities":{"hold":0.32,"close":0.57,"reduce":0.11}},"thesis_intact":{"type":"noul","noul":0.14},"memories_relevant":{"type":"noul","noul":0.31}},"usage":{"input_tokens":2607,"output_tokens":228}}',
-          'ASSET': 'ASSET_01',
-          'BACKGROUND_AFTER_OPENING': '''
-            # The account now
-            Account value: $8,823.
-            Cash: -$28,038. Loan: $28,038.
-            Open positions: 1, worth $36,861.
-            It may hold up to $17,646 in positions (2 times account value), so $0 more.
-            
-            # Other open positions
-            None.
-            
-            # The position: ASSET_01 (crypto)
-            Long, $38,000, opened 2 bars ago at an entry price of $99.76.
-            Stop price: $95.22, fixed. Code sells there. It is 1.6% below the last price.
-            Now: the position is worth $36,861. Closing it now would leave -$1,232 (-3.2%) after trading costs. At best it was -$94, at worst -$1,232.
-            Situation when it was opened: Crypto, European hours (bar 37 of 96). Patterns in the last 4 bars: none. Latest hourly bar: none. Latest daily bar: none. Last 8 bars: five up, three down; this bar is a small down bar closing mid-range. Short-term trend up (0.8 typical moves above the 20-bar average). Long-term trend up (0.1 above the 20-day average). Volume average (1.0 times normal). Price is 1.4 above the day's average price, 0.4 below the day's high, 3.3 above the day's low, and 0.7 above the previous day's high. Typical move: 0.1% of price.
-            Since then: bars 0 to 1 hold.
-            
-            # The asset now: ASSET_01 (crypto)
-            Last price: $96.77. Typical move in one bar: $0.29.
-            Crypto, European hours (bar 40 of 96). Patterns in the last 4 bars: none. Latest hourly bar: none. Latest daily bar: none. Last 8 bars: four up, four down; this bar is a large down bar closing at its low. Short-term trend down (9.4 typical moves below the 20-bar average). Long-term trend down (3.8 below the 20-day average). Volume average (1.0 times normal). Price is 9.5 below the day's average price, 10.3 below the day's high, 0.1 above the day's low, and 9.9 below the previous day's high. Typical move: 0.3% of price.
-            
-            # Track record: the account's own closed trades on the candle patterns of the last 4 bars
-            No candle pattern shows in the last 4 bars, so there is no line to show.
-            
-            # Past episodes: 2 of the account's own earlier reviews of an open position, at moments like the current one, newest first
-            Episode 1: 20 hours ago, same asset, crypto
-            Situation then: Crypto, European hours (bar 56 of 96). Patterns in the last 4 bars: none. Latest hourly bar: none. Latest daily bar: none. Last 8 bars: four up, four down; this bar is a medium up bar closing mid-range. Short-term trend up (1.0 typical moves above the 20-bar average). Long-term trend down (0.2 below the 20-day average). Volume high (1.2 times normal). Price is 1.1 above the day's average price, 1.0 below the day's high, 3.6 above the day's low, and 6.0 below the previous day's high. Typical move: 0.1% of price.
-            The position then: long, $1,000, open 2 bars, -$2 (-0.2%), stop price 0.5% away. At best it had been +$10, at worst -$3.
-            Decided: hold.
-            Afterwards: price went +0.1% after 1 bar, +0.4% after 4 bars, +1.0% by the end of the day.
-            The whole trade: bar 0 hold (this review); bar 1 stop price reached.
-            Ended: closed at its stop price 5 bars later, -$4 (-0.4%).
-            
-            Episode 2: 4 days ago, same asset, crypto
-            Situation then: Crypto, Asian hours (bar 4 of 96). Patterns in the last 4 bars: none. Latest hourly bar: none. Latest daily bar: none. Last 8 bars: three up, five down; this bar is a medium up bar closing near its high. Short-term trend down (0.6 typical moves below the 20-bar average). Price is 0.1 above the day's average price, 1.0 below the day's high, 1.2 above the day's low, and 20.7 below the previous day's high. Typical move: 0.1% of price.
-            The position then: long, $1,000, open 2 bars, -$4 (-0.4%), stop price 0.5% away. At best it had been +$10, at worst -$3.
-            Decided: close.
-            Afterwards: price went +0.1% after 1 bar, +0.4% after 4 bars, +1.0% by the end of the day.
-            The whole trade: bar 0 close (this review); bar 1 stop price reached.
-            Ended: closed at its stop price 5 bars later, -$4 (-0.4%).
-          ''',
-          'DECISION': '1-2056-ASSET_01',
-          'ID': '1-2056-ASSET_01-action',
-          'JEV_VERSION': 'jev-1.14.0',
-          'PURPOSE': 'action',
-          'QUESTIONS': dict({
-            'action_1': dict({
-              'criteria': dict({
-                'close': "Close: sell the whole position at the next bar's open, for about -$1,232 after trading costs.",
-                'hold': 'Hold: keep the position as it is.',
-                'reduce': 'Reduce: close part of the position and keep the rest. How much is asked next.',
-              }),
-              'instructions': 'What should the account do with the position in ASSET_01 at this step?',
-              'type': 'choice',
-            }),
-            'action_2': dict({
-              'criteria': dict({
-                'close': "Close: sell the whole position at the next bar's open, for about -$1,232 after trading costs.",
-                'hold': 'Hold: keep the position as it is.',
-                'reduce': 'Reduce: close part of the position and keep the rest. How much is asked next.',
-              }),
-              'instructions': 'What should the account do with the position in ASSET_01 at this step?',
-              'type': 'choice',
-            }),
-            'action_3': dict({
-              'criteria': dict({
-                'close': "Close: sell the whole position at the next bar's open, for about -$1,232 after trading costs.",
-                'hold': 'Hold: keep the position as it is.',
-                'reduce': 'Reduce: close part of the position and keep the rest. How much is asked next.',
-              }),
-              'instructions': 'What should the account do with the position in ASSET_01 at this step?',
-              'type': 'choice',
-            }),
-            'action_4': dict({
-              'criteria': dict({
-                'close': "Close: sell the whole position at the next bar's open, for about -$1,232 after trading costs.",
-                'hold': 'Hold: keep the position as it is.',
-                'reduce': 'Reduce: close part of the position and keep the rest. How much is asked next.',
-              }),
-              'instructions': 'What should the account do with the position in ASSET_01 at this step?',
-              'type': 'choice',
-            }),
-            'action_5': dict({
-              'criteria': dict({
-                'close': "Close: sell the whole position at the next bar's open, for about -$1,232 after trading costs.",
-                'hold': 'Hold: keep the position as it is.',
-                'reduce': 'Reduce: close part of the position and keep the rest. How much is asked next.',
-              }),
-              'instructions': 'What should the account do with the position in ASSET_01 at this step?',
-              'type': 'choice',
-            }),
-            'memories_relevant': dict({
-              'instructions': 'Do the past episodes shown fit the current situation?',
-              'type': 'noul',
-            }),
-            'thesis_intact': dict({
-              'instructions': 'Does the reason for opening the position, the situation it was opened in, still hold?',
-              'type': 'noul',
-            }),
-          }),
-          'READING_VERSION': '897d78bcb9f6',
-          'SIM': 1,
-          'STEP': 2056,
-        }),
       ]),
       'SIM.LLM_EXCHANGES': list([
-        dict({
-          'ASSET': 'ASSET_01',
-          'DECISION': '1-2056-ASSET_01',
-          'FAILED_REPLIES': list([
-          ]),
-          'ID': '1-2056-ASSET_01',
-          'MESSAGES': list([
-            dict({
-              'data': dict({
-                'additional_kwargs': dict({
-                }),
-                'content': '''
-                  # Current situation
-                  Asset: ASSET_01 (crypto)
-                  Crypto, European hours (bar 40 of 96). Patterns in the last 4 bars: none. Latest hourly bar: none. Latest daily bar: none. Last 8 bars: four up, four down; this bar is a large down bar closing at its low. Short-term trend down (9.4 typical moves below the 20-bar average). Long-term trend down (3.8 below the 20-day average). Volume average (1.0 times normal). Price is 9.5 below the day's average price, 10.3 below the day's high, 0.1 above the day's low, and 9.9 below the previous day's high. Typical move: 0.3% of price.
-                  
-                  # The position now
-                  Long, $38,000, open 2 bars, -$1,232 (-3.2%), stop price 1.6% away. At best it has been -$94, at worst -$1,232.
-                  
-                  # The 5 past episodes most like this moment, all reviews of a long, closest first
-                  ID | how long ago | asset | part of the day, long-term trend, volume | candle patterns | the position then | what was decided | what happened next
-                  E1 | 5 days ago | same asset, crypto | Asian hours | no pattern | long, $1,000, open 2 bars, +$6 (+0.6%), stop price 0.5% away | hold | price went +0.1% after 1 bar, +0.4% after 4 bars, +1.0% by the end of the day; closed at its stop price 5 bars later: -$4 (-0.4%)
-                  E2 | 20 hours ago | same asset, crypto | European hours, long-term trend down, volume high | no pattern | long, $1,000, open 2 bars, -$2 (-0.2%), stop price 0.5% away | hold | price went +0.1% after 1 bar, +0.4% after 4 bars, +1.0% by the end of the day; closed at its stop price 5 bars later: -$4 (-0.4%)
-                  E3 | 4 days ago | same asset, crypto | Asian hours | no pattern | long, $1,000, open 2 bars, -$4 (-0.4%), stop price 0.5% away | close | price went +0.1% after 1 bar, +0.4% after 4 bars, +1.0% by the end of the day; closed at its stop price 5 bars later: -$4 (-0.4%)
-                  E4 | 2 days ago | same asset, crypto | Asian hours | no pattern | long, $1,000, open 2 bars, +$9 (+0.9%), stop price 0.5% away | add $1,000 | price went +0.1% after 1 bar, +0.4% after 4 bars, +1.0% by the end of the day; closed at its stop price 5 bars later: -$4 (-0.4%)
-                  E5 | 3 days ago | same asset, crypto | Asian hours | no pattern | long, $1,000, open 2 bars, +$25 (+2.5%), stop price 0.5% away | reduce by half (that part: +$13) | price went +0.1% after 1 bar, +0.4% after 4 bars, +1.0% by the end of the day; closed at its stop price 5 bars later: -$4 (-0.4%)
-                ''',
-                'id': None,
-                'name': None,
-                'response_metadata': dict({
-                }),
-                'type': 'human',
-              }),
-              'type': 'human',
-            }),
-            dict({
-              'data': dict({
-                'additional_kwargs': dict({
-                }),
-                'content': list([
-                  dict({
-                    'signature': 'CAQS/AkKEAgUGAI4AUIIdGhpbmtpbmcSDEapFHjk87Se9WfURhoMSHJBFWL62c09HTHhIjAjYzvqdMUxHGAkKDqMAQqp76/kNoFEkwUz7t8f2SuPrn3KMQOo9a0Hkz3xaL5J07AqmQn9nPy4AtImQPOHdOy+TZ9Yy3g+H3tv5uydPrupB+wvTQzhF7IMrRncjo/XeTjGWj+BvsCbGsFC1je2ef1rVgXjcim8Shxe4E3tGXXMYmT94ZR4PFsQXuBir9H8c6xwEbszKHnZUrOYMC+b8Sdjjm6R05INQ3LcxaKYoOFudcaORhTadw6OWwMuY389ELKwj69sXbXnljkglPWNCYPF5e4a4fDJ6owlO1vcbQFAVq4uP4mw6A4nsuhx+OKHF+weF6EkUyqVteTgzM2f+g9btNalf8mIyHsy2pxiEoynv+7mF7NKauYqfXDktzvoXmJ4c8pEjDICzeVNTmxnSJgf/1Ai4QLIrOEFK+kEMSrxtDXqcQbdOAJITL23uDQhYLDWIaaXdmmCSwbZ6z2ojxRbCQIAC3BgpjtGZtgoOpAKT2g1Mkv78yj2RZq7UQFBxBCaPaFNFN8eB+4n4k2SXPxEhAoU/SGOxfclaLC/VfrvPD4fw33ahoBg+TEBG2mhPjiWFRQ7Qv2i/mTLz1Kdl0aS/7ZHpYRCxiY1z5kbpjAfSudS1NgFpeJvaHfg1CcTxyr2d1H5lacxtxVZhifTFnCV+VUMGtPs1QM042d9rKkaIBDpMqnG0n4n/QcY7EeOOxwEQb+X+Oy8W1bdgGMwzbymA101FqrVIEa+DXISdbFYHUNI/Dj/KQl1g9Rbd2WV82Fe6IJkTalxr56Bw7kdYCcz3sYAFHtDliC/tCf5ox5SBiX6U7wHf7GZ4KunkPHBU1ndWzb5jGbsMw3L3x/7SYdNvFGzjgdEyyOCoq6urUFwkWthXow/tA9tRToczrWSRJMhajQ0XO8x4HEuiygYxxLkMJosPBwPQJii/Iiv/DYkSC7ROWw0MTQPMMm0dzupT7Ufahit5BNoQcamlavF0DOqXbxwbG2ErWFAHoECHT8nMAjmqpj9y+p/OZwZsW3xF1D6oBOWpfA/ZqTyyLU/82YdrCySuj40kY/o7jsvBiW5VIUKZzV+YfvFgLU9vlDidFhYkc7R8TmYMI5CNL/TDcBTrFMfHhU4xzF93B9H3DytyfEGyTXB7IQMvAvSSX9rqaKSglSkRqlFzn04dcXsYRaCqoFhGB6TBxMBzNkIFXMEAQDIckKW/ifyVcKgcQv8Ut/gYLvzXQ1Q3Ih4RTjN8BTmZv1gNLmLEkhzS74FMYtOVa4e5TWNd5+8EUFI/6Ie2NxGI+6cqA8l3AJa9FjBfrDPG8d1I9diN7gztp5MJfR9K0TmPk23s7A2C99zhDVf/e65HNquh4pgZUKkqYSXD0zhNoPNuh2UHoLdjOq5Kv2gT+oqaiTkzEbngo6XLCXtWzNuTGDb8bYUbTwvb7X8qFSfh3srpCDKWCrm+5dxN5cpmd6+2oM2GHyvSPcFyVPd7U7z6dvVOX0h8hORrm983OMUPcLI4qJhWPleDsJgHKlIfOhQDXwCbMQww/BmpF6vea7wI/Px36HrihDQMgyl5nQiwoOO1dalEFzXCDr3rRjY3WlDL13jpwJtJnz1a7PUp8a4eFbfw8w5/t8r3YiomN8pOzZJpE46WlRnOErzGAE=',
-                    'thinking': '',
-                    'type': 'thinking',
-                  }),
-                  dict({
-                    'caller': dict({
-                      'type': 'direct',
-                    }),
-                    'id': 'toolu_019zBJ2C285URZcL9zybvZN3',
-                    'input': dict({
-                      'asset': 'same_asset',
-                      'standing': 'at_a_loss',
-                    }),
-                    'name': 'search_episodes',
-                    'toolset_name': None,
-                    'type': 'tool_use',
-                  }),
-                ]),
-                'id': 'lc_run--(new each run)',
-                'invalid_tool_calls': list([
-                ]),
-                'name': None,
-                'response_metadata': dict({
-                  'container': None,
-                  'diagnostics': None,
-                  'finish_reason': 'tool_use',
-                  'finish_state': 'complete',
-                  'id': 'msg_011ChRxqtzmq9QCgnBZpmJix',
-                  'model': 'claude-haiku-5-5',
-                  'model_name': 'claude-haiku-5-5',
-                  'model_provider': 'anthropic',
-                  'normalized_finish_reason': 'tool_call',
-                  'stop_details': None,
-                  'stop_reason': 'tool_use',
-                  'stop_sequence': None,
-                  'usage': dict({
-                    'cache_creation': dict({
-                      'ephemeral_1h_input_tokens': 0,
-                      'ephemeral_5m_input_tokens': 5232,
-                    }),
-                    'cache_creation_input_tokens': 5232,
-                    'cache_read_input_tokens': 0,
-                    'inference_geo': 'global',
-                    'input_tokens': 4,
-                    'output_tokens': 304,
-                    'output_tokens_details': dict({
-                      'thinking_tokens': 223,
-                    }),
-                    'server_tool_use': None,
-                    'service_tier': 'standard',
-                    'speed': 'standard',
-                  }),
-                }),
-                'tool_calls': list([
-                  dict({
-                    'args': dict({
-                      'asset': 'same_asset',
-                      'standing': 'at_a_loss',
-                    }),
-                    'id': 'toolu_019zBJ2C285URZcL9zybvZN3',
-                    'name': 'search_episodes',
-                    'type': 'tool_call',
-                  }),
-                ]),
-                'type': 'ai',
-                'usage_metadata': dict({
-                  'input_token_details': dict({
-                    'cache_creation': 0,
-                    'cache_read': 0,
-                    'ephemeral_1h_input_tokens': 0,
-                    'ephemeral_5m_input_tokens': 5232,
-                  }),
-                  'input_tokens': 5236,
-                  'output_token_details': dict({
-                    'reasoning': 223,
-                  }),
-                  'output_tokens': 304,
-                  'total_tokens': 5540,
-                }),
-              }),
-              'type': 'ai',
-            }),
-            dict({
-              'data': dict({
-                'additional_kwargs': dict({
-                }),
-                'artifact': None,
-                'content': '''
-                  2 past episodes (same asset, any pattern, any decision, at a loss), closest first
-                  ID | how long ago | asset | part of the day, long-term trend, volume | candle patterns | the position then | what was decided | what happened next
-                  E2 | 20 hours ago | same asset, crypto | European hours, long-term trend down, volume high | no pattern | long, $1,000, open 2 bars, -$2 (-0.2%), stop price 0.5% away | hold | price went +0.1% after 1 bar, +0.4% after 4 bars, +1.0% by the end of the day; closed at its stop price 5 bars later: -$4 (-0.4%)
-                  E3 | 4 days ago | same asset, crypto | Asian hours | no pattern | long, $1,000, open 2 bars, -$4 (-0.4%), stop price 0.5% away | close | price went +0.1% after 1 bar, +0.4% after 4 bars, +1.0% by the end of the day; closed at its stop price 5 bars later: -$4 (-0.4%)
-                ''',
-                'id': None,
-                'name': None,
-                'response_metadata': dict({
-                }),
-                'status': 'success',
-                'tool_call_id': 'toolu_019zBJ2C285URZcL9zybvZN3',
-                'type': 'tool',
-              }),
-              'type': 'tool',
-            }),
-            dict({
-              'data': dict({
-                'additional_kwargs': dict({
-                }),
-                'content': list([
-                  dict({
-                    'caller': dict({
-                      'type': 'direct',
-                    }),
-                    'id': 'toolu_01EG5YNxDBszkd5Ssq3MbFL2',
-                    'input': dict({
-                      'episode_ids': list([
-                        'E2',
-                        'E3',
-                      ]),
-                      'note': 'Only same-asset episodes at a loss; E2 matches European hours and down long-term trend. E3 is the closest at-a-loss analogue, though its position size and stop distance differ.',
-                    }),
-                    'name': 'select_episodes',
-                    'toolset_name': None,
-                    'type': 'tool_use',
-                  }),
-                ]),
-                'id': 'lc_run--(new each run)',
-                'invalid_tool_calls': list([
-                ]),
-                'name': None,
-                'response_metadata': dict({
-                  'container': None,
-                  'diagnostics': None,
-                  'finish_reason': 'tool_use',
-                  'finish_state': 'complete',
-                  'id': 'msg_011ChRxr3jt5VYWVC2HnCEWx',
-                  'model': 'claude-haiku-5-5',
-                  'model_name': 'claude-haiku-5-5',
-                  'model_provider': 'anthropic',
-                  'normalized_finish_reason': 'tool_call',
-                  'stop_details': None,
-                  'stop_reason': 'tool_use',
-                  'stop_sequence': None,
-                  'usage': dict({
-                    'cache_creation': dict({
-                      'ephemeral_1h_input_tokens': 0,
-                      'ephemeral_5m_input_tokens': 657,
-                    }),
-                    'cache_creation_input_tokens': 657,
-                    'cache_read_input_tokens': 5232,
-                    'inference_geo': 'global',
-                    'input_tokens': 2,
-                    'output_tokens': 140,
-                    'output_tokens_details': dict({
-                      'thinking_tokens': 0,
-                    }),
-                    'server_tool_use': None,
-                    'service_tier': 'standard',
-                    'speed': 'standard',
-                  }),
-                }),
-                'tool_calls': list([
-                  dict({
-                    'args': dict({
-                      'episode_ids': list([
-                        'E2',
-                        'E3',
-                      ]),
-                      'note': 'Only same-asset episodes at a loss; E2 matches European hours and down long-term trend. E3 is the closest at-a-loss analogue, though its position size and stop distance differ.',
-                    }),
-                    'id': 'toolu_01EG5YNxDBszkd5Ssq3MbFL2',
-                    'name': 'select_episodes',
-                    'type': 'tool_call',
-                  }),
-                ]),
-                'type': 'ai',
-                'usage_metadata': dict({
-                  'input_token_details': dict({
-                    'cache_creation': 0,
-                    'cache_read': 5232,
-                    'ephemeral_1h_input_tokens': 0,
-                    'ephemeral_5m_input_tokens': 657,
-                  }),
-                  'input_tokens': 5891,
-                  'output_token_details': dict({
-                    'reasoning': 0,
-                  }),
-                  'output_tokens': 140,
-                  'total_tokens': 6031,
-                }),
-              }),
-              'type': 'ai',
-            }),
-          ]),
-          'PROMPT_VERSION': 'd89f938ddeb7',
-          'SIM': 1,
-          'SLIPS': list([
-          ]),
-          'STEP': 2056,
-        }),
       ]),
       'SIM.SIM_EVENTS': list([
       ]),
@@ -9662,7 +9069,7 @@
           'SIM': 1,
           'SIZE_AFTER_TRIMMING': None,
           'SIZE_CHOSEN': None,
-          'SKIPPED_BECAUSE': 'session_end',
+          'SKIPPED_BECAUSE': 'sim_ended',
           'STANDING': None,
           'STEP': 2100,
           'THESIS_INTACT': None,
