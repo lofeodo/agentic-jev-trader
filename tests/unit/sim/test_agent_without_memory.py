@@ -245,7 +245,7 @@ def test_no_screen_is_asked_once_the_daily_loss_limit_is_reached(screening_marke
     assert (decision["TIER"], decision["SKIPPED_BECAUSE"]) == (0, "daily_loss")
 
 
-@pytest.mark.parametrize("answer", [0.49, 0.5, 0.9])
+@pytest.mark.parametrize("answer", [0.59, 0.6, 0.9])
 def test_the_screens_number_is_stored_whatever_it_is(screening_market, answer):
     store = InMemorySimStore()
     jev, _ = fake_jev(lambda n: answer)
@@ -261,7 +261,7 @@ def test_the_screens_number_is_stored_whatever_it_is(screening_market, answer):
 
 def test_below_the_cut_off_nothing_more_is_asked(screening_market):
     store = InMemorySimStore()
-    jev, sent = fake_jev(lambda n: 0.49)
+    jev, sent = fake_jev(lambda n: 0.59)
     sim_id = practice(store, screening_market)
 
     run_sim(store, screening_market, sim_id, jev=jev)
@@ -347,7 +347,7 @@ def test_code_trims_a_size_above_the_trade_risk_limit(screening_market):
     jev, _ = fake_jev(
         lambda n: 0.9,
         pick={"short_wide_stop": 1.0},
-        size={"size_200_percent": 1.0},
+        size={"size_100_percent": 1.0},
     )
     sim_id = practice(store, screening_market)
 
@@ -355,7 +355,7 @@ def test_code_trims_a_size_above_the_trade_risk_limit(screening_market):
 
     decision = decisions_at(store, sim_id, 97)[CRYPTO]
     assert decision["PICK"] == "short_wide_stop"
-    assert decision["SIZE_CHOSEN"] == pytest.approx(20_000)
+    assert decision["SIZE_CHOSEN"] == pytest.approx(10_000)
     # A stop price 1.5% away loses $100, 1% of the account, on about $6,667.
     assert decision["SIZE_AFTER_TRIMMING"] == pytest.approx(10_000 / 1.5)
     assert decision["LIMITED_BY"] == "trade_risk"
@@ -962,15 +962,15 @@ def test_a_practice_sim_stops_at_25_cents(screening_market):
 
 
 def broke_after_one_stock_trade(store, market):
-    """A sim with $1.20 that buys both assets at step 151, the stock's first. The stock's $1
-    commission leaves about 20 cents, so code closes both, and closing the stock costs $1 more:
-    about -80 cents."""
+    """A sim with $1.15 that buys both assets at step 151, the stock's first. The stock's $1
+    commission leaves about 15 cents, so code closes both, and closing the stock costs $1 more:
+    about -85 cents."""
     jev, sent = fake_jev(
         lambda n: 0.9,
         pick={"long_tight_stop": 1.0},
-        size={"size_120_percent": 1.0},
+        size={"size_60_percent": 1.0},
     )
-    sim_id = practice(store, market, starting_value=1.20, first_step=151)
+    sim_id = practice(store, market, starting_value=1.15, first_step=151)
     return sim_id, jev, sent
 
 
@@ -1017,7 +1017,7 @@ def test_a_sim_stopped_with_its_account_at_zero_cannot_carry_on(screening_market
 def test_the_practice_sim_reports_its_share_of_yes_answers(screening_market):
     store = InMemorySimStore()
     # One screen in three says yes: 40 of the 120 asked, 33.3%, above the 30% rule.
-    jev, _ = fake_jev(lambda n: 0.5 if n % 3 == 0 else 0.49)
+    jev, _ = fake_jev(lambda n: 0.6 if n % 3 == 0 else 0.59)
     sim_id = practice(store, screening_market)
     run_sim(store, screening_market, sim_id, jev=jev)
 

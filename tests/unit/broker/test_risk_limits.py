@@ -1,8 +1,11 @@
 """The broker under the medium risk profile (spec appendix 1, section 5).
 
-No trading costs here, so the dollar figures are the spec's own, on a $10,000 account.
+No trading costs here, so the dollar figures are the spec's own, on a $10,000 account: with the
+holding limits the spec gives (twice the account), whatever `config/risk_profile.toml` says now.
 ASSET_01 is a stock, ASSET_02 crypto.
 """
+
+from dataclasses import replace
 
 import pytest
 
@@ -28,6 +31,12 @@ NO_COSTS = TradingCosts(
 )
 STOPS = StopPriceSettings(multiples=(1.0, 2.0, 3.0), distance_cap=0.05)
 STOCK, CRYPTO = "ASSET_01", "ASSET_02"
+SPEC_RISK = replace(
+    load_risk_profile(),
+    size_buckets=(0.2, 0.4, 0.8, 1.2, 2.0),
+    position_limit=2.0,
+    exposure_limit=2.0,
+)
 MID_SESSION = 10  # bars left in the stock's session
 
 
@@ -37,7 +46,7 @@ def make_broker(risk=None):
         asset_classes={STOCK: AssetClass.STOCK, CRYPTO: AssetClass.CRYPTO},
         costs=NO_COSTS,
         stop_settings=STOPS,
-        risk=risk or load_risk_profile(),
+        risk=risk or SPEC_RISK,
     )
     broker.on_bar(STOCK, bar(1, 100.0))
     broker.on_bar(CRYPTO, bar(1, 100.0))
