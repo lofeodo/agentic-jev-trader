@@ -105,9 +105,8 @@ is left out of them.
 The developer's plan on 2026-12-01: two build-up sims in date order, leaving the test days (10 March to 8 May 2025) alone:
 
 1. 3 July 2023 to 9 March 2024 (251 days), Jev alone.
-2. 10 March 2024 to 9 March 2025 (365 days), with memory, starting from the first one's records. Not
-   built yet: a build-up sim refuses memory today, and ADR 0007 says the base memory is built by a
-   sim that reads none, so the change comes with its own decision record.
+2. 10 March 2024 to 9 March 2025 (365 days), with memory, starting from the first one's records. ADR 0020
+   records this.
 
 The dataset's other free days are 9 May 2025 to 31 October 2026 (541 days). Records made there come
 after the test days, so they cannot be the memory a test starts from.

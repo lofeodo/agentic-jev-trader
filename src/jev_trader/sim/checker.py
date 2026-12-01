@@ -29,7 +29,8 @@ before this sim's first step, and its memory must hold nothing recorded at or af
 (a decision's step, or the step from which an outcome is known): the agent never remembers its
 own future. Only a practice sim may name a memory other than a build-up sim's: the rehearsal's
 later sims start from the small memory its first sim left. `require_memory` repeats these checks
-in the job's first moment, before the copy is made.
+in the job's first moment, before the copy is made. A build-up sim may read memory too (ADR 0020):
+then it starts from the base memory, and once finished its own memory is the base memory.
 
 Choices the spec leaves to the build (appendix 8, "Not decided by any ticket"):
 
@@ -354,14 +355,6 @@ def _request(sim: Planned, info: DatasetInfo, unbuilt_allowed: bool) -> list[Ref
                 "not_built",
                 f"only practice sims of the agent are built so far, not {sim.kind} sims",
                 "start a practice sim",
-            )
-        )
-    elif sim.variant == "memory_on" and sim.kind == "build-up":
-        found.append(
-            Refusal(
-                "build_up_reads_no_memory",
-                "a build-up sim plays Jev alone and reads no memory: it builds the base memory",
-                "pick memory_off",
             )
         )
     if not sim.first_step <= sim.last_step:

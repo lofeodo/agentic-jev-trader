@@ -374,7 +374,7 @@ export interface paths {
         /**
          * Stop Sim
          * @description Kill the sim's job at once and mark it stopped by hand. The steps since its last
-         *     save, up to a sim day (14 for a build-up sim), are redone on resume.
+         *     save, up to a sim day (14 for a build-up sim without memory), are redone on resume.
          */
         post: operations["stopSim"];
         delete?: never;

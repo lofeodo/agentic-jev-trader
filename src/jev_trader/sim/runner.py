@@ -17,7 +17,7 @@ write that marks it running (spec appendix 6, section 6). Then:
 2. At the last step every position is closed at its asset's last close (ADR 0009).
 3. Everything the steps produced is stored when `SaveRule` says a save is due, with the sim's
    last completed step and the saved account (`store.SimStore.write_steps`): once a sim day
-   (a build-up sim: every 14 days), and, with memory, at once when memory may show more. The
+   (a build-up sim without memory: every 14 days), and, with memory, at once when memory may show more. The
    spending cap is checked at every step, with the costs not saved yet; a sim it stops saves the
    steps it paid for. A sim whose account is at zero or below, with nothing open and no order
    waiting, has nothing left to trade with: it saves and stops for good ("account at zero").
@@ -101,7 +101,7 @@ from jev_trader.sim.timing import Part, StepTime, StepTimer, average_line
 from jev_trader.sim.tracing import Tracing
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-# A build-up sim reads no memory, so saving less often changes nothing it knows or does.
+# For a build-up sim that reads no memory: saving less often changes nothing it knows or does.
 BUILD_UP_DAYS_PER_SAVE = 14
 
 
@@ -355,7 +355,7 @@ class SaveRule:
     `due` is asked after each step, with the step after it (None at the sim's last step) and what
     the steps since the last save produced. A save is due at the last step run of each sim day (a
     day's last steps are skipped when no asset has a bar), the sim's last step included. A build-up
-    sim saves at the end of `days_per_save` days instead: the clock's days 1 to 14, 15 to 28 and so
+    sim without memory saves at the end of `days_per_save` days instead: the clock's days 1 to 14, 15 to 28 and so
     on (decided on issue #272, later than the spec). With memory, a save is also due at once when
     memory may show more: a decision's outcomes became known, or one more price of a decision whose
     outcomes already were. The agent recalls its own decisions from what is saved, so it recalls
@@ -532,11 +532,10 @@ def run_sim(
         report(f"Sim {sim_id} starts from a copy of sim {memory_from}'s memory.")
     else:
         store.update(sim_id, **running)
-    build_up = is_agent and sim["KIND"] == "build-up"
     save_rule = SaveRule(
         strategy.outcomes if with_memory else None,
         steps_per_write,
-        BUILD_UP_DAYS_PER_SAVE if build_up else 1,
+        days_per_save(sim),
     )
     batch = StepBatch()
     if last_completed is not None and start <= last_step:
@@ -688,6 +687,12 @@ def run_sim(
         steps_stored,
         account_at_zero=account_at_zero,
     )
+
+
+def days_per_save(sim: dict) -> int:
+    """How many sim days a sim's saves are apart (its row, `sim`)."""
+    reads_none = sim["VARIANT"] == "memory_off"
+    return BUILD_UP_DAYS_PER_SAVE if sim["KIND"] == "build-up" and reads_none else 1
 
 
 def _is_at_zero(broker: Broker) -> bool:

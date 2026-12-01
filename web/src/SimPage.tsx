@@ -267,7 +267,7 @@ function StopOrResume({ live, header, onDone }: { live: LiveFigures; header: Sim
   }
 
   function stop() {
-    if (!window.confirm(`Stop ${header.name} now? The steps since its last save, up to one day (two weeks for a build-up sim), are thrown away and redone on resume.`)) return;
+    if (!window.confirm(`Stop ${header.name} now? The steps since its last save, up to one day (two weeks for a build-up sim without memory), are thrown away and redone on resume.`)) return;
     void act(() => stopSim(header.id));
   }
 
