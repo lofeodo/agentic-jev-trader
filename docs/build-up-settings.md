@@ -1,0 +1,106 @@
+# Settings trials before the second build-up
+
+Why the agent's bets were halved and its cut-off raised to 0.6: the first one-year build-up sim
+(the sim whose records become the agent's memory) lost its whole account, and three short trials
+compared ways to stop that. Everything here is pretend money except the "real money" lines. The
+runs are on dataset 1, with Jev (the decision model) alone, no memory, starting from $10,000.
+Reports as posted: [the year](https://github.com/lofeodo/agentic-jev-trader/issues/122#issuecomment-7293800989),
+[the trials](https://github.com/lofeodo/agentic-jev-trader/issues/122#issuecomment-7314044587).
+
+**Decided by the developer on 2026-12-01: settings A** (half bets, cut-off 0.6). It reopens the
+settings freeze of [#120](https://github.com/lofeodo/agentic-jev-trader/issues/120).
+
+## Words used
+
+- **Bet sizes:** the five amounts Jev chooses among, as shares of the account. 20% of $10,000 is a
+  $2,000 bet; 200% is $20,000, half of it borrowed.
+- **Cut-off:** how sure Jev must be before a full look at a possible trade, and also before a review
+  of an open one. At 0.6, an answer of 62% passes and 55% does not.
+- **Fees:** $1 for each stock order, 0.1% of each Bitcoin order.
+- **Slippage:** getting a slightly worse price than the one seen, 0.05% of each order. Buying $10,000
+  of Bitcoin costs about $10 in fee and $5 in slippage; selling it costs about as much again.
+- **Stop price:** where code closes a trade to cap its loss.
+
+## The year that went broke (sim 837, 2026-11-30)
+
+10 March 2024 to 9 March 2025, with the old settings (bets of 20 to 200%, cut-off 0.5). Real money:
+$3.17; 59 minutes. Holding the five assets over the same days (sim 838) ended at $12,121.50.
+
+| When | Account |
+|---|---|
+| 10 March 2024 | $10,000 |
+| Last day above $5,000 | late April 2024 |
+| Last day above $1,000 | late July 2024 |
+| Last day above $100 | mid-October 2024 |
+| 2 December 2024 (step 58527) | below zero: -$0.52, -$1.52 a step later, -$1.54 at the sim's end |
+
+| Where the $10,001.54 went | Dollars |
+|---|---|
+| Fees | $6,204 |
+| Slippage | $3,641 |
+| Loan interest and borrow fees | $13 |
+| The trades themselves, before those costs | $143 |
+
+It opened 1,616 trades, 1,152 of them in Bitcoin, and Bitcoin took $7,914 of the fees and slippage.
+Its trades roughly broke even; trading about six times a day, with up to twice the account, did the
+rest. From 2 December the agent sat idle: nothing stopped a sim whose account was at zero, which
+[#310](https://github.com/lofeodo/agentic-jev-trader/pull/310) fixed.
+
+## The trials (sims 839, 841, 842, 2026-12-01)
+
+The same 30 days, 10 March to 8 April 2024 (steps 32833 to 35712), run in parallel as free sims on
+commit 0bf6610. Real money: $1.00 ($0.33 for A, $0.28 for B, $0.38 for C). No failed calls, no
+duplicate records. The "old" column is sim 837's own first 30 days.
+
+| | Old | A | B | C | Holding the five assets |
+|---|---|---|---|---|---|
+| Bet sizes (% of the account) | 20, 40, 80, 120, 200 | 10, 20, 40, 60, 100 | 20, 40, 80, 120, 200 | 5, 10, 20, 30, 50 | - |
+| Most held at once, in one position and in all | 200% | 100% | 200% | 50% | - |
+| Cut-off | 0.5 | 0.6 | 0.75 | 0.5 | - |
+| Sim | 837 | 839 | 841 | 842 | 840 |
+| **Ended at** | **$6,556** | **$9,028** | **$9,599** | **$8,844** | **$10,421** |
+| Fees, slippage, interest | $3,462 | $1,190 | $172 | $1,168 | $22 |
+| The trades before those costs | +$18 | +$218 | -$228 | +$13 | +$443 |
+| Trades opened | 173 | 86 | 7 | 169 | 5 |
+| of them Bitcoin | 120 | 56 | 4 | 116 | 1 |
+| Average bet, Bitcoin | $8,333 | $5,879 | $11,241 | $2,759 | $1,998 |
+| Trades that made money after fees | 33 of 172 | 20 of 86 | 1 of 7 | 29 of 169 | - |
+| Average win | $100 | $80 | $13 | $40 | - |
+| Average loss | $48 | $39 | $69 | $17 | - |
+| Average time held, in 15-minute steps | 15 | 27 | 49 | 18 | - |
+| Closed by Jev / at the stop price / at the sim's end | 90 / 82 / 0 | 42 / 43 / 1 | 0 / 6 / 1 | 97 / 70 / 2 | - |
+| Looks for a trade: yes | 187 of 3,199 | 86 of 3,910 | 7 of 4,668 | 196 of 3,404 | - |
+| Days the 5% daily loss limit was reached | 4 | 0 | 0 | 0 | - |
+
+Wins, losses and times held are of closed trades; the old settings' one trade still open on day 30
+is left out of them.
+
+### How each behaved
+
+- **A, half bets and 0.6:** half as many trades, held nearly twice as long. The only one with a real
+  profit before costs.
+- **B, the old bets and 0.75:** barely traded: 7 trades, all bets on a rise. Jev closed none itself,
+  since the cut-off also silences the reviews of open trades. It lost least because it did least, and
+  it would leave too few records to remember.
+- **C, quarter bets and 0.5:** traded as often as before, only smaller.
+
+### What the figures say
+
+- No setting covers its costs. Wins are about twice the size of losses, so about 1 trade in 3 must
+  win to break even; about 1 in 5 does.
+- If every month went like this one, $10,000 would be about $4,400 after 8 months with A, $2,900
+  with C, $7,200 with B, and $340 with the old settings. Rough.
+- One month and one run each. Jev does not answer exactly the same way twice, so small differences
+  between columns mean little.
+- Not tried: quarter bets with 0.6 (expected about $9,500 after the month, a guess).
+
+## What runs next
+
+Two build-up sims in date order, leaving the test days (10 March to 8 May 2025) alone:
+
+1. 3 July 2023 to 9 March 2024 (251 days), Jev alone.
+2. 10 March 2024 to 9 March 2025 (365 days), with memory, starting from the first one's records. Not
+   built yet: a build-up sim refuses memory today.
+
+The dataset's other free days are 9 May 2025 to 31 October 2026 (541 days). Records made there come
+after the test days, so they cannot be the memory a test starts from.
