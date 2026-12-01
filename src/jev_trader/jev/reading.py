@@ -408,12 +408,15 @@ class Reading:
         # A request written from fixed data carries the layout: the sections' order and joins.
         views = (_LAYOUT_ASSET, _LAYOUT_ACCOUNT, _LAYOUT_PLAYBOOK)
         held = (*views, _LAYOUT_POSITION)
+        # Add is not offered when the limits leave this account no room (an exposure limit of 50%).
+        options = self.action_options(_LAYOUT_ASSET, _LAYOUT_ACCOUNT, _LAYOUT_POSITION)
+        offered = [action for action in ACTIONS if action in options]
         samples = [
             self.screen_request(*views),
             self.pick_request(*views, _LAYOUT_TRADES, _LAYOUT_ORDERS),
             *(self.size_request(*views, trade) for trade in _LAYOUT_TRADES),
             self.position_screen_request(*held),
-            self.action_request(*held, [list(ACTIONS)] * SHUFFLED_COPIES),
+            self.action_request(*held, [offered] * SHUFFLED_COPIES),
             self.reduce_request(*held),
             self.add_request(*held),
         ]
