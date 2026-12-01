@@ -46,7 +46,7 @@ from contextlib import (
     asynccontextmanager,
     closing,
 )
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from mcp import Client, ClientSession
@@ -101,6 +101,19 @@ LANGCHAIN_RUN_ID = re.compile(r"^lc_run--[0-9a-f-]+$")
 RUN_ID_STAND_IN = "lc_run--(new each run)"
 # The holding sim holds five assets (spec appendix 1, section 6); the first is `ASSET`.
 HOLDING_ASSETS = tuple(f"ASSET_0{n}" for n in range(1, 6))
+
+
+# The risk profile the answers were recorded with. Jev's text holds its sizes, limits and the cut-off's
+# effect, so a later change of `config/risk_profile.toml` (2026-12-01: half the sizes and a 0.6 cut-off,
+# `docs/build-up-settings.md`) would make every saved answer stale. The scenarios check the paths the
+# agent takes, not those numbers.
+RECORDED_RISK = replace(
+    load_risk_profile(),
+    size_buckets=(0.2, 0.4, 0.8, 1.2, 2.0),
+    position_limit=2.0,
+    exposure_limit=2.0,
+    screen_cut_off=0.5,
+)
 
 
 @dataclass(frozen=True)
@@ -424,7 +437,7 @@ def _agent(
 ) -> AgentWithoutMemory:
     """The agent, with or without memory, on the real Jev client and LLM selection, with memory
     reached through the real memory server and each lookup noted in `asked`."""
-    costs, risk = load_trading_costs(), load_risk_profile()
+    costs, risk = load_trading_costs(), RECORDED_RISK
     jev = held.enter_context(closing(JevClient(load_jev_settings())))
     arguments = (
         SIM,
@@ -493,7 +506,7 @@ def _set_up(
         asset_classes={asset: inputs.asset_class for asset in assets},
         costs=load_trading_costs(),
         stop_settings=load_stop_price_settings(),
-        risk=None if inputs.holding_sim else load_risk_profile(),
+        risk=None if inputs.holding_sim else RECORDED_RISK,
         start_of_day_value=inputs.start_of_day_value,
     )
     return made_up, market, _account(inputs, made_up, market, empty)
