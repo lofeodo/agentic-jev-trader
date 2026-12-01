@@ -17,8 +17,8 @@ write that marks it running (spec appendix 6, section 6). Then:
 2. At the last step every position is closed at its asset's last close (ADR 0009).
 3. Everything the steps produced is stored when `SaveRule` says a save is due, with the sim's
    last completed step and the saved account (`store.SimStore.write_steps`): once a sim day
-   (a build-up sim without memory: every 14 days), and, with memory, at once when memory may show more. The
-   spending cap is checked at every step, with the costs not saved yet; a sim it stops saves the
+   (a build-up sim without memory: every 14 days), and, with memory, at once when memory may show
+   more. The spending cap is checked at every step, with the costs not saved yet; a sim it stops saves the
    steps it paid for. A sim whose account is at zero or below, with nothing open and no order
    waiting, has nothing left to trade with: it saves and stops for good ("account at zero").
 4. At the end, or where its account is at zero, the duplicate IDs are counted. Any: the sim is
@@ -355,8 +355,8 @@ class SaveRule:
     `due` is asked after each step, with the step after it (None at the sim's last step) and what
     the steps since the last save produced. A save is due at the last step run of each sim day (a
     day's last steps are skipped when no asset has a bar), the sim's last step included. A build-up
-    sim without memory saves at the end of `days_per_save` days instead: the clock's days 1 to 14, 15 to 28 and so
-    on (decided on issue #272, later than the spec). With memory, a save is also due at once when
+    sim without memory saves at the end of `days_per_save` days instead: the clock's days 1 to 14,
+    15 to 28 and so on (decided on issue #272, later than the spec). With memory, a save is also due at once when
     memory may show more: a decision's outcomes became known, or one more price of a decision whose
     outcomes already were. The agent recalls its own decisions from what is saved, so it recalls
     what it would have recalled saving every step.

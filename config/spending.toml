@@ -13,7 +13,7 @@ most_sims_in_progress = 4
 # Every sim's spending cap is its cost estimate times this: an estimate of $3.00 gives a cap of
 # $4.50. Code stops a sim once its spending reaches its cap. Calls paid for since the last save
 # when a sim is killed or stopped by hand, or a model fails, are not counted on resume: at most
-# a sim day's, cents (a build-up sim: 14 days', about 40 cents).
+# a sim day's, cents (a build-up sim without memory: 14 days', about 40 cents).
 cap_times_estimate = 1.5
 
 # A practice sim's cap, unless the developer raises it for that one sim.

@@ -2,14 +2,14 @@
 
 A saved moment is one point in the build-up sim where the LLM would be asked to pick past
 episodes: 25 full evaluations and 25 position reviews, 5 of each per asset, drawn at random from
-the build-up sim's last 30 days (further back for an asset with fewer there). Each model starts where the sim did: the same situation text and
-the same first search, whose ten episodes it sees as one-line summaries in today's wording
+the build-up sim's last 30 days (further back for an asset with fewer there). Each model starts
+where the sim did: the same situation text and the same first search, whose ten episodes it sees as one-line summaries in today's wording
 (not the wording the build-up sim had).
 
 Choices the spec leaves to the build:
 
 - The moments are drawn, not stored: the build-up sim's own full evaluations and position
-  reviews of its last 30 days (`MEMORY.DECISIONS`), 5 of each job per asset picked by the sim's
+  reviews (`MEMORY.DECISIONS`), 5 of each job per asset picked by the sim's
   random seed, so every run on the same sim gets the same 50. Only a finished build-up sim is
   drawn from. An asset with fewer than 5 of a job in the last 30 days gives its 5 latest, however
   far back; one with fewer than 5 in the whole sim gives all it has, and the command says how many
@@ -43,7 +43,7 @@ from jev_trader.sim.store import SimStatus
 
 BUILD_UP = "build-up"  # SIM.SIMS.KIND of the build-up sim
 PER_JOB_AND_ASSET = 5  # moments of each job drawn for each asset
-LAST_DAYS = 30  # drawn from the build-up year's last 30 days
+LAST_DAYS = 30  # drawn from the build-up sim's last 30 days, where they hold enough
 
 
 @dataclass(frozen=True)
@@ -149,7 +149,7 @@ class BuildUpSim:
             raise NoSavedMoments(f"there is no sim {sim}") from None
         if row["KIND"] != BUILD_UP:
             raise NoSavedMoments(
-                f"sim {sim} is a {row['KIND']} sim, not the build-up sim"
+                f"sim {sim} is a {row['KIND']} sim, not a build-up sim"
             )
         if row["STATUS"] != SimStatus.FINISHED:
             raise NoSavedMoments(

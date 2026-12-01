@@ -9,8 +9,8 @@
   sim holding the five assets is made with the first sims on a stretch of days, and shared by
   every later sim on those days.
 - **Stop** kills the job at once, then marks the sim "stopped by hand". The steps since its last
-  save, up to a sim day (14 for a build-up sim without memory), are thrown away and redone on resume. A job
-  already gone (not responding) is simply marked.
+  save, up to a sim day (14 for a build-up sim without memory), are thrown away and redone on
+  resume. A job already gone (not responding) is simply marked.
 - **Resume** restarts a stopped or not responding sim from its last stored step, after making
   sure its old job is gone. A sim its spending cap stopped needs a new cap, above what it has
   spent and not able to take total spending past the ceiling.
@@ -86,7 +86,7 @@ class SimToStart(BaseModel):
     last_day: date | None = None
     starting_value: float = 10_000.0
     # The LLM or LLMs, such as ["claude-haiku-5-5", "glm-5.3-flash"]: a measurement names one or
-    # both, a free sim one. None: the default (`config/llm.toml`).
+    # both, a free sim or a build-up sim with memory one. None: the default (`config/llm.toml`).
     models: list[str] | None = None
     # A free sim's partner: the same days played the other way (with memory or without), side
     # by side. A measurement always plays both.

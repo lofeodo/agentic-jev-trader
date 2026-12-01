@@ -1,13 +1,13 @@
 # The build-up runs in two sims, the second with memory
 
-Supersedes, in ADR 0007: that the build-up is one year-long sim, that the base memory is built by a sim that reads no memory, and that no memory collects records from one sim to the next. The rest of ADR 0007 stands, above all the date rule: a sim starts only from a memory whose records all come before its own first step, so the agent never remembers its own future.
+Supersedes, in ADR 0007: that the build-up is one year-long sim, that the base memory is built by a sim that reads no memory, and that no memory collects records from one sim to the next. With it go the spec's sentences on the build-up (appendix 9, section 5; appendix 8, section 3), ADR 0010's "in which Jev trades alone" and ADR 0007's consequences about records of an agent without memory, for the second sim. ADR 0007's date rule stands: a sim starts only from a memory whose records all come before its own first step, so the agent never remembers its own future.
 
 A memory is the records a sim leaves behind: each decision it made and how it turned out ("bet $800 on a rise; closed 6 bars later, up $9"). The base memory is the one every sim that counts starts from a copy of. The first build-up sim (837) lost its whole pretend account to fees, and the settings changed (ADR 0019), so the build-up is run again. Decided by the developer on 2026-12-01, in date order:
 
 1. 3 July 2023 to 9 March 2024, Jev (the decision model) alone.
 2. 10 March 2024 to 9 March 2025, with memory, starting from a copy of the first one's memory. The LLM (the language model that picks which past decisions Jev reads) takes part.
 
-Each starts from a fresh $10,000. The second one's memory holds both sims' records, so once it finishes it is the base memory: about 20 months of records, all before the test days (10 March to 8 May 2025). If it does not finish, the first one's stays the base memory.
+Each starts from a fresh $10,000. The second one's memory holds both sims' records, so once it finishes it is the base memory: about 20 months of records, all before the test days (10 March to 8 May 2025). Until it finishes, or if it stops for any reason, the first one's 8 months are the base memory, with no warning on a sim that starts from them.
 
 ADR 0007 refused this for cost: a year with the LLM was put at about $30. Measured since: an LLM pick costs about $0.0006 a decision in one day's sim, where $0.0022 was assumed, and the new settings make fewer decisions.
 
