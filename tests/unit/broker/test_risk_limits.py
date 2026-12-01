@@ -5,8 +5,6 @@ holding limits the spec gives (twice the account), whatever `config/risk_profile
 ASSET_01 is a stock, ASSET_02 crypto.
 """
 
-from dataclasses import replace
-
 import pytest
 
 from jev_trader.broker import (
@@ -19,7 +17,8 @@ from jev_trader.broker import (
     StopPriceSettings,
     TradingCosts,
 )
-from jev_trader.risk import RiskLimit, load_risk_profile
+from jev_trader.risk import RiskLimit
+from tests.spec_risk import SPEC_RISK
 
 NO_COSTS = TradingCosts(
     slippage=0.0,
@@ -31,12 +30,6 @@ NO_COSTS = TradingCosts(
 )
 STOPS = StopPriceSettings(multiples=(1.0, 2.0, 3.0), distance_cap=0.05)
 STOCK, CRYPTO = "ASSET_01", "ASSET_02"
-SPEC_RISK = replace(
-    load_risk_profile(),
-    size_buckets=(0.2, 0.4, 0.8, 1.2, 2.0),
-    position_limit=2.0,
-    exposure_limit=2.0,
-)
 MID_SESSION = 10  # bars left in the stock's session
 
 

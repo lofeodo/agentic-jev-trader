@@ -9,8 +9,8 @@
 name = "medium"
 
 # Trade risk limit: the most one position may lose if it closes at its stop price, as a share of
-# account value. 0.01 is 1% ($100). Code makes an entry or an add smaller until it fits: $20,000
-# chosen with a stop price 0.95% away would lose $190, so it is cut to about $10,500.
+# account value. 0.01 is 1% ($100). Code makes an entry or an add smaller until it fits: $10,000
+# chosen with a stop price 1.25% away would lose $125, so it is cut to $8,000.
 trade_risk_limit = 0.01
 
 # Size buckets: the sizes Jev chooses among, as shares of account value. 0.2 is 20% ($2,000).

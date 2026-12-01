@@ -537,3 +537,14 @@ def test_the_reduce_request_with_memory_is_the_pages_word_for_word(story):
     )
 
     assert request.background == story["reduceWithMemory"]
+
+
+def test_the_wording_gets_a_version_when_the_limits_leave_no_room_to_add():
+    # A made-up account already holding half its value is offered no add under a 50% limit.
+    half = replace(load_risk_profile(), position_limit=0.5, exposure_limit=0.5)
+
+    assert Reading(load_trading_costs(), half).version != reading_version_now()
+
+
+def reading_version_now():
+    return Reading(load_trading_costs(), load_risk_profile()).version

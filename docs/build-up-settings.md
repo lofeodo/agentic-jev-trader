@@ -3,7 +3,7 @@
 Why the agent's bets were halved and its cut-off raised to 0.6: the first one-year build-up sim
 (the sim whose records become the agent's memory) lost its whole account, and three short trials
 compared ways to stop that. Everything here is pretend money except the "real money" lines. The
-runs are on dataset 1, with Jev (the decision model) alone, no memory, starting from $10,000.
+sims are on dataset 1, with Jev (the decision model) alone, no memory, starting from $10,000.
 Reports as posted: [the year](https://github.com/lofeodo/agentic-jev-trader/issues/122#issuecomment-7293800989),
 [the trials](https://github.com/lofeodo/agentic-jev-trader/issues/122#issuecomment-7314044587).
 
@@ -14,12 +14,18 @@ settings freeze of [#120](https://github.com/lofeodo/agentic-jev-trader/issues/1
 
 - **Bet sizes:** the five amounts Jev chooses among, as shares of the account. 20% of $10,000 is a
   $2,000 bet; 200% is $20,000, half of it borrowed.
-- **Cut-off:** how sure Jev must be before a full look at a possible trade, and also before a review
-  of an open one. At 0.6, an answer of 62% passes and 55% does not.
-- **Fees:** $1 for each stock order, 0.1% of each Bitcoin order.
+- **Cut-off:** how sure Jev must be before a full evaluation (the thorough look) of a possible trade,
+  and also before a review of an open one. At 0.6, an answer of 62% passes and 55% does not.
+- **Fees:** the commission ($1 for each stock order) and the trading fee (0.1% of each Bitcoin
+  order: $10 on $10,000).
+- **Interest and borrow fees:** what a loan costs, and what holding a short (a bet on a fall, made by
+  selling borrowed units) costs, each night. Cents here.
+- **Daily loss limit:** once the account is down 5% in a day ($500 of $10,000), it opens no trade for
+  the rest of that day.
 - **Slippage:** getting a slightly worse price than the one seen, 0.05% of each order. Buying $10,000
   of Bitcoin costs about $10 in fee and $5 in slippage; selling it costs about as much again.
-- **Stop price:** where code closes a trade to cap its loss.
+- **Stop price:** where code closes a trade to cap its loss: $8,000 of a stock bought at $100 with a
+  stop price of $98.75 loses about $100 there.
 
 ## The year that went broke (sim 837, 2026-11-30)
 
@@ -69,7 +75,7 @@ duplicate records. The "old" column is sim 837's own first 30 days.
 | Average loss | $48 | $39 | $69 | $17 | - |
 | Average time held, in 15-minute steps | 15 | 27 | 49 | 18 | - |
 | Closed by Jev / at the stop price / at the sim's end | 90 / 82 / 0 | 42 / 43 / 1 | 0 / 6 / 1 | 97 / 70 / 2 | - |
-| Looks for a trade: yes | 187 of 3,199 | 86 of 3,910 | 7 of 4,668 | 196 of 3,404 | - |
+| Screens (the quick question before a full evaluation): yes | 187 of 3,199 | 86 of 3,910 | 7 of 4,668 | 196 of 3,404 | - |
 | Days the 5% daily loss limit was reached | 4 | 0 | 0 | 0 | - |
 
 Wins, losses and times held are of closed trades; the old settings' one trade still open on day 30
@@ -86,21 +92,22 @@ is left out of them.
 
 ### What the figures say
 
-- No setting covers its costs. Wins are about twice the size of losses, so about 1 trade in 3 must
-  win to break even; about 1 in 5 does.
-- If every month went like this one, $10,000 would be about $4,400 after 8 months with A, $2,900
+- No setting covers its costs. With A, C and the old settings a win is about twice the size of a
+  loss, so about 1 trade in 3 must win for the account to end where it started; about 1 in 5 does.
+- If every month went like this one, $10,000 would be about $4,400 after 8 months with A, $3,700
   with C, $7,200 with B, and $340 with the old settings. Rough.
-- One month and one run each. Jev does not answer exactly the same way twice, so small differences
+- One month and one sim each. Jev does not answer exactly the same way twice, so small differences
   between columns mean little.
-- Not tried: quarter bets with 0.6 (expected about $9,500 after the month, a guess).
+- Not tried: quarter bets with 0.6 (a guess: about $9,500 after the month).
 
 ## What runs next
 
-Two build-up sims in date order, leaving the test days (10 March to 8 May 2025) alone:
+The developer's plan on 2026-12-01: two build-up sims in date order, leaving the test days (10 March to 8 May 2025) alone:
 
 1. 3 July 2023 to 9 March 2024 (251 days), Jev alone.
 2. 10 March 2024 to 9 March 2025 (365 days), with memory, starting from the first one's records. Not
-   built yet: a build-up sim refuses memory today.
+   built yet: a build-up sim refuses memory today, and ADR 0007 says the base memory is built by a
+   sim that reads none, so the change comes with its own decision record.
 
 The dataset's other free days are 9 May 2025 to 31 October 2026 (541 days). Records made there come
 after the test days, so they cannot be the memory a test starts from.

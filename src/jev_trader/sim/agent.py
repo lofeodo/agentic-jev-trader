@@ -5,7 +5,7 @@ At each step, for each asset with a bar and no position:
 
 1. If code already knows no trade could open (the daily loss limit, a stock's last two bars, no
    typical move to set stop prices from), nothing is asked: tier 0.
-2. The screen: is a full evaluation worth running? Below the cut-off (0.5), nothing more: tier 1.
+2. The screen: is a full evaluation worth running? Below the cut-off (0.6), nothing more: tier 1.
 3. The full evaluation (tier 2). Request 1: the pick among the six candidate trades and no
    trade, asked as five copies in orders shuffled from the sim's random seed, the step and the
    asset. Code adds the probabilities by direction first. No trade ends it here.
