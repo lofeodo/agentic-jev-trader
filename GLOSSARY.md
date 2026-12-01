@@ -97,7 +97,7 @@ _Avoid_: Lookup table, mapping table
 ### Trading sims
 
 **Trading sim**:
-One replay of an agent or baseline over a step range of one dataset, with its own account and its own memory: a simulation of trading through past market days. "Sim" for short. At its last step code closes every open position, so a sim that reaches it ends in cash; a sim stopped earlier keeps its positions open and can be restarted. The text sent to Jev and the LLM still calls it a run.
+One replay of an agent or baseline over a step range of one dataset, with its own account and its own memory: a simulation of trading through past market days. "Sim" for short. At its last step code closes every open position, so a sim that reaches it ends in cash; a sim stopped earlier keeps its positions open and can be restarted, unless it stopped because its account is at zero (nothing open, nothing left to trade with), which ends it for good. The text sent to Jev and the LLM still calls it a run.
 _Avoid_: Run (outside the text the models are sent), backtest, session, simulation (unqualified)
 
 **Live sim**:

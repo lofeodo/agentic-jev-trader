@@ -12,7 +12,8 @@ All six of the spec's refusals are built: test period days in a sim that is not 
 (3), a fifth sim in progress (4), a dataset that is not published (5), and an unknown model (6).
 The other refusals are the limits of what is built so far (only practice sims of the agent, with
 or without memory), and a sim with memory whose LLM has no key in `.env`, checked on a start and
-on a resume, before its job builds the LLM client. A start from the app is let past the "not
+on a resume, before its job builds the LLM client; and, on a resume, a sim that stopped because
+its account is at zero. A start from the app is let past the "not
 built yet" one (the developer's decision on the New trading sim form's tickets, #174 and #176):
 its measurement and free sims, with or without memory, really run, calling Jev (and the LLM) up
 to their caps.
@@ -48,7 +49,7 @@ from jev_trader.llm.models import load_model_settings
 from jev_trader.llm.settings import LlmSettings, load_call_settings
 from jev_trader.sim.market import DatasetInfo
 from jev_trader.sim.spending import SpendingSettings
-from jev_trader.sim.store import SimStore
+from jev_trader.sim.store import SimStore, StopReason
 
 KINDS = ("practice", "tuning", "build-up", "measurement", "free")
 VARIANTS = ("buy_hold", "memory_off", "memory_on")
@@ -166,9 +167,19 @@ def require_allowed(
 def check_resume(
     sim: dict, store: SimStore, settings: SpendingSettings
 ) -> list[Refusal]:
-    """The refusals that still apply when a stopped sim (its row, `sim`) is carried on: the
-    ceiling, with what is left under its cap, and the limit on sims in progress, itself left
-    out of both. The rest were checked when it started and have not changed."""
+    """The refusals that still apply when a stopped sim (its row, `sim`) is carried on: an
+    account at zero, the ceiling, with what is left under its cap, the limit on sims in progress,
+    itself left out of those two, and its LLM's key. The rest were checked when it started and
+    have not changed."""
+    if sim.get("STOP_REASON") == StopReason.ACCOUNT_AT_ZERO:
+        return [
+            Refusal(
+                "account_at_zero",
+                f"sim {sim['ID']} stopped because its account is at zero: it has nothing left "
+                "to trade with",
+                "start a new sim",
+            )
+        ]
     if sim["VARIANT"] == "buy_hold":
         return []
     left = max(0.0, (sim.get("SPENDING_CAP") or 0.0) - store.spent(sim["ID"]))

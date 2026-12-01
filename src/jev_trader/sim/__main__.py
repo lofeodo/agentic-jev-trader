@@ -370,6 +370,11 @@ def main(argv: list[str] | None = None) -> int:
         if jev is not None:
             jev.close()
         database.close()
+    if result.account_at_zero:
+        print(
+            f"Sim {sim_id} stopped: its account is at zero (${result.ending_value:,.2f})."
+        )
+        return 0
     if result.stopped_by_cap:
         print(f"Sim {sim_id} stopped at its spending cap.")
         return 0

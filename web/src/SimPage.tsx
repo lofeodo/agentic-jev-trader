@@ -242,13 +242,14 @@ export function SimPage({ id }: { id: number }) {
 }
 
 // Stop while the sim is in progress; Resume once it is stopped or not responding. A sim its
-// spending cap stopped is resumed with a new cap.
+// spending cap stopped is resumed with a new cap. One whose account is at zero never resumes.
 function StopOrResume({ live, header, onDone }: { live: LiveFigures; header: SimHeader; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [cap, setCap] = useState("");
   const canStop = live.status === "created" || live.status === "running";
-  const canResume = live.status === "stopped" || live.not_responding;
+  const atZero = live.stop_reason === "account at zero";
+  const canResume = (live.status === "stopped" && !atZero) || live.not_responding;
   const needsCap = live.status === "stopped" && live.stop_reason === "spending cap";
   if (!canStop && !canResume) return null;
 
@@ -475,6 +476,7 @@ const MOMENT_WORDS: Record<string, string> = {
   "forced close": "Forced close: code closed every position",
   "daily loss limit tripped": "Daily loss limit reached",
   "spending cap reached": "Spending cap reached",
+  "account at zero": "Account at zero: the sim stopped",
   stopped: "Stopped",
   "an LLM limit hit": "An LLM limit hit",
   "an unknown episode ID dropped": "An unknown episode ID dropped",
@@ -501,7 +503,7 @@ function NotableMoments({ live }: { live: LiveFigures }) {
       </div>
       <p className="font-mono text-[12.5px] tracking-wider text-dim">
         Daily loss limit reached, stopped, restarted, an LLM limit hit, a failed reply, a forced close,
-        the spending cap reached.
+        the spending cap reached, the account at zero.
       </p>
     </aside>
   );

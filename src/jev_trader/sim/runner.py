@@ -19,8 +19,10 @@ write that marks it running (spec appendix 6, section 6). Then:
    last completed step and the saved account (`store.SimStore.write_steps`): once a sim day
    (a build-up sim: every 14 days), and, with memory, at once when memory may show more. The
    spending cap is checked at every step, with the costs not saved yet; a sim it stops saves the
-   steps it paid for.
-4. At the end the duplicate IDs are counted. None: the sim is finished. Any: it is failed.
+   steps it paid for. A sim whose account is at zero or below, with nothing open and no order
+   waiting, has nothing left to trade with: it saves and stops for good ("account at zero").
+4. At the end, or where its account is at zero, the duplicate IDs are counted. Any: the sim is
+   failed. None: it is finished (or stopped).
 
 Each step reports its timing line, and the run the average of its steps (`timing.py`).
 
@@ -133,6 +135,7 @@ class SimResult:
     ending_value: float
     steps_stored: int
     stopped_by_cap: bool = False
+    account_at_zero: bool = False
 
 
 @dataclass
@@ -431,6 +434,11 @@ def run_sim(
         raise ValueError(
             "steps_per_write is for the holding sim: SaveRule decides when the agent's sims save"
         )
+    if sim.get("STOP_REASON") == StopReason.ACCOUNT_AT_ZERO:
+        raise ValueError(
+            f"sim {sim_id} stopped because its account is at zero: it has nothing left to "
+            "trade with, so it cannot carry on"
+        )
     info = market.dataset(sim["DATASET"])
     first_step, last_step = sim["FIRST_STEP"], sim["LAST_STEP"]
     settings = sim["SETTINGS"]
@@ -539,6 +547,7 @@ def run_sim(
         )
     steps_stored = 0
     times: list[StepTime] = []
+    account_at_zero = False
 
     try:
         bars_by_step = (
@@ -565,8 +574,15 @@ def run_sim(
                 )
             previous = step
             spent += sum(r["COST_USD"] for r in batch.rows["SIM.CALLS"][calls_before:])
-            cap_reached = cap is not None and spent >= cap and step != last_step
-            if cap_reached or save_rule.due(step, next_step, batch):
+            account_at_zero = step != last_step and _is_at_zero(broker)
+            # Not the cap's stop: no higher cap carries on a sim with no money left.
+            cap_reached = (
+                cap is not None
+                and spent >= cap
+                and step != last_step
+                and not account_at_zero
+            )
+            if account_at_zero or cap_reached or save_rule.due(step, next_step, batch):
                 if cap_reached:
                     batch.rows["SIM.SIM_EVENTS"].append(
                         records.event_row(
@@ -575,6 +591,16 @@ def run_sim(
                             "spending cap reached",
                             1,
                             {"spent": spent, "cap": cap},
+                        )
+                    )
+                if account_at_zero:
+                    batch.rows["SIM.SIM_EVENTS"].append(
+                        records.event_row(
+                            sim_id,
+                            step,
+                            "account at zero",
+                            1,
+                            {"account_value": broker.account_value()},
                         )
                     )
                 state = broker.state()
@@ -593,6 +619,8 @@ def run_sim(
                 report(f"Stored up to step {step} of {last_step}.")
             times.append(timer.finish(step))
             report(times[-1].line())
+            if account_at_zero:
+                break
             if cap_reached:
                 report(average_line(times))
                 store.update(
@@ -648,13 +676,28 @@ def run_sim(
             ENDED_AT=now(),
         )
         raise DuplicateRecords(found)
-    store.update(
-        sim_id,
-        STATUS=str(SimStatus.FINISHED),
-        STOP_REASON=str(StopReason.FINISHED),
-        ENDED_AT=now(),
+    status, reason = (
+        (SimStatus.STOPPED, StopReason.ACCOUNT_AT_ZERO)
+        if account_at_zero
+        else (SimStatus.FINISHED, StopReason.FINISHED)
     )
-    return SimResult(sim_id, broker.account_value(), steps_stored)
+    store.update(sim_id, STATUS=str(status), STOP_REASON=str(reason), ENDED_AT=now())
+    return SimResult(
+        sim_id,
+        broker.account_value(),
+        steps_stored,
+        account_at_zero=account_at_zero,
+    )
+
+
+def _is_at_zero(broker: Broker) -> bool:
+    """The account is at zero or below and nothing open or waiting can change that. An open
+    position is closed first: a forced close is due by then."""
+    return (
+        broker.account_value() <= 0
+        and not broker.positions
+        and not broker.waiting_orders
+    )
 
 
 def _timed_lookups_at(
