@@ -12,6 +12,10 @@ compares with what was saved:
   forced close, the sim's end);
 - `records`: every other row the step stores, by table.
 
+The risk profile is the one the answers were recorded with (`tests/spec_risk.py`): Jev's text holds its
+numbers, so following `config/risk_profile.toml` would make every saved answer stale. They check the
+paths the agent takes, not those numbers.
+
 The expected results are kept with `syrupy`, in `__snapshots__/` beside the test file that runs
 the scenarios; `--snapshot-update` rewrites them.
 
@@ -69,7 +73,6 @@ from jev_trader.memory.outcomes import Outcomes, is_last_bar_of_day
 from jev_trader.memory.server import build_server
 from jev_trader.memory.store import MemoryStore
 from jev_trader.memory.track_record import TrackRecord
-from jev_trader.risk import load_risk_profile
 from jev_trader.sim.agent import AgentWithMemory, AgentWithoutMemory
 from jev_trader.sim.clock import midnights_between
 from jev_trader.sim.market import DatasetInfo, InMemoryMarket, Period, Playbook
@@ -88,6 +91,7 @@ from tests.recorded.made_up import (
     made_up_memory,
     the_playbook,
 )
+from tests.spec_risk import SPEC_RISK
 
 RANDOM_SEED = 0
 # Columns, and keys inside a column, that differ from run to run however the answers are handed
@@ -424,7 +428,7 @@ def _agent(
 ) -> AgentWithoutMemory:
     """The agent, with or without memory, on the real Jev client and LLM selection, with memory
     reached through the real memory server and each lookup noted in `asked`."""
-    costs, risk = load_trading_costs(), load_risk_profile()
+    costs, risk = load_trading_costs(), SPEC_RISK
     jev = held.enter_context(closing(JevClient(load_jev_settings())))
     arguments = (
         SIM,
@@ -493,7 +497,7 @@ def _set_up(
         asset_classes={asset: inputs.asset_class for asset in assets},
         costs=load_trading_costs(),
         stop_settings=load_stop_price_settings(),
-        risk=None if inputs.holding_sim else load_risk_profile(),
+        risk=None if inputs.holding_sim else SPEC_RISK,
         start_of_day_value=inputs.start_of_day_value,
     )
     return made_up, market, _account(inputs, made_up, market, empty)

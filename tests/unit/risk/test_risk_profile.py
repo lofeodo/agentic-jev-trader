@@ -1,29 +1,28 @@
 """The medium risk profile and the sizing arithmetic (spec appendix 1, section 5).
 
-Dollar figures are the spec's own examples, on a $10,000 account.
+Dollar figures are the spec's own examples, on a $10,000 account, so `MEDIUM` holds the spec's
+numbers. The config has held half of them, and a 0.6 cut-off, since 2026-12-01
+(`docs/build-up-settings.md`).
 """
 
 import dataclasses
 
 import pytest
 
-from jev_trader.risk import RISK_PROFILE_PATH, RiskLimit, RiskProfile, load_risk_profile
+from jev_trader.risk import RISK_PROFILE_PATH, RiskLimit, load_risk_profile
+from tests.spec_risk import SPEC_RISK
 
-MEDIUM = RiskProfile(
-    name="medium",
-    trade_risk_limit=0.01,
-    size_buckets=(0.2, 0.4, 0.8, 1.2, 2.0),
-    position_limit=2.0,
-    exposure_limit=2.0,
-    daily_loss_limit=0.05,
-    forced_close_share=0.25,
-    no_new_stock_trade_bars=2,
-    screen_cut_off=0.5,
-)
+MEDIUM = SPEC_RISK
 
 
 def test_the_medium_profile_comes_from_config():
-    assert load_risk_profile() == MEDIUM
+    assert load_risk_profile() == dataclasses.replace(
+        MEDIUM,
+        size_buckets=(0.1, 0.2, 0.4, 0.6, 1.0),
+        position_limit=1.0,
+        exposure_limit=1.0,
+        screen_cut_off=0.6,
+    )
 
 
 def test_the_profile_is_stored_as_plain_settings_under_its_name():
@@ -41,13 +40,13 @@ def test_a_setting_changed_in_the_file_changes_the_profile(tmp_path):
     )
     assert load_risk_profile(changed).trade_risk_limit == 0.02
     # The limit it changes works with no code change: a stop price 1.5% away allows $6,667
-    # at 1% ($100 of loss), and twice that at 2%.
+    # at 1% ($100 of loss), and at 2%, 2.5% away, $8,000 ($200 of loss).
     assert MEDIUM.largest_size(
         account_value=10_000.0, price=100.0, stop_price=98.5
     ) == (pytest.approx(6_666.67, abs=0.01), RiskLimit.TRADE_RISK)
     assert load_risk_profile(changed).largest_size(
-        account_value=10_000.0, price=100.0, stop_price=98.5
-    ) == (pytest.approx(13_333.33, abs=0.01), RiskLimit.TRADE_RISK)
+        account_value=10_000.0, price=100.0, stop_price=97.5
+    ) == (pytest.approx(8_000.0), RiskLimit.TRADE_RISK)
 
 
 # How a trade's size is set

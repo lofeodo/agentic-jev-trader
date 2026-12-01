@@ -1,6 +1,7 @@
 """The broker under the medium risk profile (spec appendix 1, section 5).
 
-No trading costs here, so the dollar figures are the spec's own, on a $10,000 account.
+No trading costs here, so the dollar figures are the spec's own, on a $10,000 account: with the
+holding limits the spec gives (twice the account), whatever `config/risk_profile.toml` says now.
 ASSET_01 is a stock, ASSET_02 crypto.
 """
 
@@ -16,7 +17,8 @@ from jev_trader.broker import (
     StopPriceSettings,
     TradingCosts,
 )
-from jev_trader.risk import RiskLimit, load_risk_profile
+from jev_trader.risk import RiskLimit
+from tests.spec_risk import SPEC_RISK
 
 NO_COSTS = TradingCosts(
     slippage=0.0,
@@ -37,7 +39,7 @@ def make_broker(risk=None):
         asset_classes={STOCK: AssetClass.STOCK, CRYPTO: AssetClass.CRYPTO},
         costs=NO_COSTS,
         stop_settings=STOPS,
-        risk=risk or load_risk_profile(),
+        risk=risk or SPEC_RISK,
     )
     broker.on_bar(STOCK, bar(1, 100.0))
     broker.on_bar(CRYPTO, bar(1, 100.0))

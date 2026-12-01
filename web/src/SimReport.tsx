@@ -523,7 +523,7 @@ const RISK: Record<string, Setting> = {
   position_limit: { label: "Position limit: the most in one position", show: times },
   exposure_limit: { label: "Exposure limit: the most held in all positions together", show: times },
   daily_loss_limit: { label: "Daily loss limit: past this loss since midnight UTC, no new trades that day", show: ofAccount },
-  forced_close_share: { label: "Forced close: every position closes when the account falls below this share of what it holds", show: (v, account) => `${pct(v)} (holding ${dollars(2 * account)}, all closes below ${dollars(v * 2 * account)})` },
+  forced_close_share: { label: "Forced close: every position closes when the account falls below this share of what it holds", show: (v, account) => `${pct(v)} (holding ${dollars(account)}, all closes below ${dollars(v * account)})` },
   no_new_stock_trade_bars: { label: "No new stock trade in a session's last bars", show: (v) => `${v} bars (${v * STEP_MINUTES} minutes)` },
   screen_cut_off: { label: "Screen cut-off: Jev's yes needed for a full evaluation", show: (v) => pct(v) },
 };

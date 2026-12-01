@@ -89,9 +89,9 @@ class RiskProfile:
         that sets it.
 
         Trade risk: the whole position, losing the stop price's distance, loses at most the trade
-        risk limit (1% of account value in medium). A stop price 0.95% away allows about $10,500
-        of a $10,000 account. For an add, the position already held uses part of that room. The
-        position and exposure limits leave room up to their multiple of account value (twice in
+        risk limit (1% of account value in medium). A stop price 1.25% away allows $8,000 of a
+        $10,000 account. For an add, the position already held uses part of that room. The
+        position and exposure limits leave room up to their multiple of account value (once in
         medium). Never below zero.
         """
         if account_value <= 0:
