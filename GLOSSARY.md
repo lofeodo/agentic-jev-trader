@@ -121,7 +121,7 @@ A short sim in the development period, made to adjust how the agent behaves befo
 _Avoid_: Tuning run, calibration run, experiment, dry run
 
 **Build-up sim**:
-A sim in the development period whose purpose is to fill a memory with episodes and a scorecard. It trades as the `memory_off` variant does, reading no memory, and its results never count toward a conclusion.
+A sim in the development period whose purpose is to fill a memory with episodes and a scorecard. The first trades as the `memory_off` variant does, reading no memory; a later one may read the memory the one before it left, in date order. Its results never count toward a conclusion.
 _Avoid_: Build-up run, seeding run, training run, warm-up run
 
 **Free sim**:
@@ -181,7 +181,7 @@ How alike two sets of selected episodes for the same situation are: the episodes
 _Avoid_: Similarity (that is how alike two snapshots are), agreement
 
 **Base memory**:
-The memory a build-up sim leaves behind, which never changes afterwards. Every `memory_on` sim outside the rehearsal starts from a fresh copy of it, its seed memory.
+The memory the latest finished build-up sim leaves behind, which never changes afterwards. Every `memory_on` sim outside the rehearsal starts from a fresh copy of it, its seed memory.
 _Avoid_: Initial memory, starting memory
 
 **Seed memory**:

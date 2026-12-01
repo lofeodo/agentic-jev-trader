@@ -35,8 +35,8 @@ const FORM_KINDS: { kind: Kind; title: string; says: string }[] = [
     kind: "build-up",
     title: "Build-up",
     says:
-      "One year without memory, whose stored trades become the memory later sims start from. " +
-      "Done once; never counts.",
+      "Months without memory, whose stored trades become the memory later sims start from. " +
+      "Never counts.",
   },
   {
     kind: "free",
@@ -50,8 +50,10 @@ const TEST_PERIODS = [
   { market: "rising market", title: "Rising market" },
 ];
 
-// The build-up sim's year (spec appendix 8, section 3), filled in when the developer picks it.
-const BUILD_UP_YEAR = { first: "2024-03-10", last: "2025-03-09" };
+// The first build-up sim's days (ADR 0020), filled in when the developer picks it. The second one,
+// with memory, is started through the API: started from here without memory, its finish would make
+// it the base memory.
+const BUILD_UP_DAYS = { first: "2023-07-03", last: "2024-03-09" };
 
 // How long the form waits after a change before asking the API, so typing a date asks once.
 const ASK_AFTER_MS = 300;
@@ -83,7 +85,7 @@ export function NewSimScreen() {
   const freeSimModel = freeModel ?? choice.data?.default_model ?? null;
 
   const usesDates = kind !== "measurement" && ownDates;
-  // A free sim needs a model only when one of its sims reads memory; a build-up sim never does.
+  // A free sim needs a model only when one of its sims reads memory; a build-up sim started here never does.
   const readsMemory = kind === "measurement" || (kind === "free" && (variant === "memory_on" || partner));
 
   // What the form asks for, or why it cannot ask yet.
@@ -150,8 +152,8 @@ export function NewSimScreen() {
     if (picked === "measurement") return;
     setOwnDates(true);
     if (picked === "build-up" && !firstDay && !lastDay) {
-      setFirstDay(BUILD_UP_YEAR.first);
-      setLastDay(BUILD_UP_YEAR.last);
+      setFirstDay(BUILD_UP_DAYS.first);
+      setLastDay(BUILD_UP_DAYS.last);
     }
   }
 
@@ -339,7 +341,7 @@ export function NewSimScreen() {
             <p className="px-[2ch] text-[15px] text-dim">
               {kind === "measurement"
                 ? "A measurement always plays both ways: with memory (once per model) and without, side by side."
-                : "A build-up sim plays without memory: its trades become the memory later sims start from."}
+                : "A build-up sim started here plays without memory: its trades become the memory later sims start from."}
             </p>
           )}
         </div>
@@ -405,7 +407,7 @@ export function NewSimScreen() {
             </fieldset>
           )}
           {kind === "build-up" && (
-            <p className="px-[2ch] text-[15px] text-dim">A build-up sim uses no LLM: Jev decides alone.</p>
+            <p className="px-[2ch] text-[15px] text-dim">A build-up sim started here uses no LLM: Jev decides alone.</p>
           )}
         </div>
 

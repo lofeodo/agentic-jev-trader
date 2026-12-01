@@ -16,7 +16,7 @@ from jev_trader.api.store import InMemoryApiStore
 from jev_trader.llm.settings import load_call_settings, load_llm_settings
 from jev_trader.sim.__main__ import main, open_memory
 from jev_trader.sim.checker import Refused
-from jev_trader.sim.runner import SimRequest, create_sim, run_sim
+from jev_trader.sim.runner import SimRequest, create_sim, days_per_save, run_sim
 from jev_trader.sim.store import MEMORY_TABLES, InMemorySimStore, SimulatedKill
 
 
@@ -173,6 +173,27 @@ def test_a_sim_with_memory_starts_from_the_base_memory_by_default(market):
     sim_id = create_sim(store, market, with_memory())
 
     assert store.sim(sim_id)["MEMORY_FROM_SIM"] == base
+
+
+def test_the_base_memory_is_the_latest_finished_build_up_sims_with_memory_or_without(
+    market,
+):
+    store = InMemorySimStore()
+    left_memory(store)
+    with_memory_sim = left_memory(store, variant="memory_on")
+
+    sim_id = create_sim(store, market, with_memory())
+
+    assert store.sim(sim_id)["MEMORY_FROM_SIM"] == with_memory_sim
+
+
+def test_only_a_build_up_sim_without_memory_saves_every_14_days():
+    def days(kind, variant):
+        return days_per_save({"KIND": kind, "VARIANT": variant})
+
+    assert days("build-up", "memory_off") == 14
+    assert days("build-up", "memory_on") == 1
+    assert days("free", "memory_off") == 1
 
 
 def test_a_sim_with_memory_is_refused_while_there_is_no_base_memory(market):

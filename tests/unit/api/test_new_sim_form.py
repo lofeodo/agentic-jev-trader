@@ -476,6 +476,23 @@ def test_a_build_up_sim_starts_without_memory(api, sims):
     assert (row["FIRST_STEP"], row["LAST_STEP"]) == (97, 288)
 
 
+def test_a_build_up_sim_with_memory_starts_from_the_base_memory(api, sims):
+    base = add_base_memory(sims)
+    before = snapshot(sims)
+
+    start(api, build_up(variant="memory_on", first_day="2025-03-03"))
+
+    [row] = new_agent_sims(sims, before).values()
+    assert (row["KIND"], row["VARIANT"]) == ("build-up", "memory_on")
+    assert row["MEMORY_FROM_SIM"] == base
+
+
+def test_a_build_up_sim_with_memory_is_refused_days_the_base_memory_already_holds(api):
+    answer = check(api, build_up(variant="memory_on"))  # day 2, as the base memory
+
+    assert "memory_ends_too_late" in codes(answer["refusals"])
+
+
 @pytest.mark.parametrize("kind", ["practice", "tuning"])
 def test_practice_and_tuning_are_still_refused_from_the_api(api, sims, launcher, kind):
     before = snapshot(sims)

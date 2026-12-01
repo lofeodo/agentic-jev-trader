@@ -525,7 +525,7 @@ const SCENARIOS = [
       html += messageBox("aside", "Two smaller slips (not messages)", `A note longer than ${LIMITS.noteChars} characters is cut at ${LIMITS.noteChars} and the answer is kept. Logged.\nThe answer sent in the same reply as lookups: the answer is taken and the lookups are not run. Logged.`, "Neither is a failed reply.", "");
       return html; } },
 
-  { tab: "5. Thin memory (practice runs and tests)", intro: "Runs that count never start empty: each begins with the base memory, a year of records left by the build-up run. This case arises only in practice runs and tests that use a small made-up memory.",
+  { tab: "5. Thin memory (practice runs and tests)", intro: "Runs that count never start empty: each begins with the base memory, the records left by the build-up runs (about 20 months, once both have finished). This case arises only in practice runs and tests that use a small made-up memory.",
     render() {
       const evaluation = newEvaluation(); let html = "";
       html += messageBox("aside", "The first search finds nothing", "The LLM is not called at all: no prompt, no cost.\nJev is told there are no past episodes yet.", "Decided earlier in \"Memory search design\".", "");

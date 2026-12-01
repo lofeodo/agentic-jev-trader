@@ -2,16 +2,17 @@
 
 A saved moment is one point in the build-up sim where the LLM would be asked to pick past
 episodes: 25 full evaluations and 25 position reviews, 5 of each per asset, drawn at random from
-the build-up year's last 30 days. Each model starts where the sim did: the same situation text and
-the same first search, whose ten episodes it sees as one-line summaries in today's wording
+the build-up sim's last 30 days (further back for an asset with fewer there). Each model starts
+where the sim did: the same situation text and the same first search, whose ten episodes it sees as one-line summaries in today's wording
 (not the wording the build-up sim had).
 
 Choices the spec leaves to the build:
 
 - The moments are drawn, not stored: the build-up sim's own full evaluations and position
-  reviews of its last 30 days (`MEMORY.DECISIONS`), 5 of each job per asset picked by the sim's
+  reviews (`MEMORY.DECISIONS`), 5 of each job per asset picked by the sim's
   random seed, so every run on the same sim gets the same 50. Only a finished build-up sim is
-  drawn from. An asset with fewer than 5 of a job gives all it has; the command says how many
+  drawn from. An asset with fewer than 5 of a job in the last 30 days gives its 5 latest, however
+  far back; one with fewer than 5 in the whole sim gives all it has, and the command says how many
   moments it ran on.
 - The situation is rebuilt from the dataset (`FEATURES.SNAPSHOTS`, the playbook, the asset's
   class), and a position review's open position from its decision row (`STANDING`,
@@ -42,7 +43,7 @@ from jev_trader.sim.store import SimStatus
 
 BUILD_UP = "build-up"  # SIM.SIMS.KIND of the build-up sim
 PER_JOB_AND_ASSET = 5  # moments of each job drawn for each asset
-LAST_DAYS = 30  # drawn from the build-up year's last 30 days
+LAST_DAYS = 30  # drawn from the build-up sim's last 30 days, where they hold enough
 
 
 @dataclass(frozen=True)
@@ -108,16 +109,21 @@ class Candidate:
     position: ReviewedPosition | None = None
 
 
-def draw(candidates: Sequence[Candidate], seed: int) -> list[Candidate]:
-    """`PER_JOB_AND_ASSET` of each job for each asset, picked at random by `seed`: full
-    evaluations first, then position reviews, each by asset and step."""
+def draw(
+    candidates: Sequence[Candidate], seed: int, window_after: int
+) -> list[Candidate]:
+    """`PER_JOB_AND_ASSET` of each job for each asset, picked at random by `seed` from
+    the steps after `window_after`: full evaluations first, then position reviews, each by asset
+    and step. A job and asset with too few there gives its latest ones instead."""
     picker = random.Random(seed)
     groups: dict[tuple[bool, str], list[Candidate]] = {}
     for candidate in sorted(candidates, key=_order):
         groups.setdefault(_group(candidate), []).append(candidate)
     drawn = []
     for key in sorted(groups):
-        group = groups[key]
+        group = [c for c in groups[key] if c.step > window_after]
+        if len(group) < PER_JOB_AND_ASSET:
+            group = groups[key][-PER_JOB_AND_ASSET:]
         drawn += picker.sample(group, min(PER_JOB_AND_ASSET, len(group)))
     return sorted(drawn, key=_order)
 
@@ -143,7 +149,7 @@ class BuildUpSim:
             raise NoSavedMoments(f"there is no sim {sim}") from None
         if row["KIND"] != BUILD_UP:
             raise NoSavedMoments(
-                f"sim {sim} is a {row['KIND']} sim, not the build-up sim"
+                f"sim {sim} is a {row['KIND']} sim, not a build-up sim"
             )
         if row["STATUS"] != SimStatus.FINISHED:
             raise NoSavedMoments(
@@ -156,16 +162,15 @@ class BuildUpSim:
         self.playbook = self.market.playbook(self.dataset)
 
     def candidates(self) -> list[Candidate]:
-        """The sim's own full evaluations and position reviews of its last `LAST_DAYS` days."""
+        """The sim's own full evaluations and position reviews, each step it made one."""
         with self.connection.cursor() as cur:
             cur.execute(
                 "SELECT ASSET, STEP, KIND, STANDING, END_OF_SESSION FROM MEMORY.DECISIONS "
                 "WHERE SIM = %s AND FIRST_WRITTEN_BY = SIM "
-                "AND KIND = ANY(%s) AND STEP > %s",
+                "AND KIND = ANY(%s)",
                 (
                     self.sim,
                     [str(kind) for kind in EPISODE_KINDS],
-                    self.last_step - LAST_DAYS * STEPS_PER_DAY,
                 ),
             )
             rows = cur.fetchall()
@@ -184,11 +189,14 @@ class BuildUpSim:
     ) -> list[SavedMoment]:
         """The 50 moments, in a fixed order, each with its first search made through
         `lookups_at` (`jev_trader.memory.bridge.Connection.lookups_at`)."""
-        drawn = draw(self.candidates(), self.seed)
+        drawn = draw(
+            self.candidates(),
+            self.seed,
+            self.last_step - LAST_DAYS * STEPS_PER_DAY,
+        )
         if not drawn:
             raise NoSavedMoments(
-                f"sim {self.sim} made no full evaluation or position review in its last "
-                f"{LAST_DAYS} days"
+                f"sim {self.sim} made no full evaluation or position review"
             )
         classes = self.market.dataset(self.dataset).assets
         snapshots = self.market.snapshots(

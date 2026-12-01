@@ -4,8 +4,8 @@
 
 # A sim recorded as running whose program is gone shows as "not responding" at once. This is the
 # backstop, for a program that is frozen or that the API cannot check: a sim that has saved
-# nothing for this long. Sims save once a sim day, a build-up sim every 14 days,
-# so it must be longer than either takes when slow.
+# nothing for this long. Sims save once a sim day, a build-up sim without memory every 14
+# days, so it must be longer than either takes when slow.
 not_responding_minutes = 20
 
 # A moment clicked on the sim page's chart lists the trades opened or closed this many steps
