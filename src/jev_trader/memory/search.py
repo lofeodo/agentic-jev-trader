@@ -37,6 +37,8 @@ from typing import Literal
 
 from jev_trader.dataset.measurements import CONTEXT_NAMES, SHAPE_BARS, SHAPE_FIELDS
 
+# Frozen after the free check on the base memory (spec appendix 9, section 7;
+# docs/search-check.md): no other values did meaningfully better. Change them only with a new check.
 SHAPE_SHARE = 0.5
 BAR_DECAY = 0.15
 RESULTS = 10
