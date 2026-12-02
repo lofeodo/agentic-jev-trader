@@ -100,13 +100,44 @@ is left out of them.
   between columns mean little.
 - Not tried: quarter bets with 0.6 (a guess: about $9,500 after the month).
 
-## What runs next
+## The second build-up, in two sims (843 and 845, 2026-12-01 and 02)
 
-The developer's plan on 2026-12-01: two build-up sims in date order, leaving the test days (10 March to 8 May 2025) alone:
+The developer's plan on 2026-12-01 (ADR 0020): two build-up sims in date order, with settings A,
+leaving the test days (10 March to 8 May 2025) alone. Each starts from a pretend $10,000. Both
+finished, with no duplicate records and no failed replies. Sim 845's memory, which holds both sims'
+records (about 20 months), is the base memory.
 
-1. 3 July 2023 to 9 March 2024 (251 days), Jev alone.
-2. 10 March 2024 to 9 March 2025 (365 days), with memory, starting from the first one's records. ADR 0020
-   records this.
+| | Sim 843 | Sim 845 |
+|---|---|---|
+| Days | 3 July 2023 to 9 March 2024 (251) | 10 March 2024 to 9 March 2025 (365) |
+| Memory | none (Jev alone) | a copy of sim 843's, growing as it went; Claude Haiku picks past decisions for Jev |
+| **Ended at** | **$2,359** | **$8,073** |
+| Holding the five assets over the same days | $13,226 (sim 844) | $12,122 (sim 838) |
+| Fees and slippage | $6,980 | $2,291 |
+| The trades before those costs | -$655 | +$365 |
+| Full evaluations / trades opened | 917 / 894 | 2,558 / 267 |
+| of the trades, Bitcoin | 583 | 27 |
+| Trades that made money after fees | 175 of 894 (20%) | 85 of 267 (32%) |
+| Average win / loss after fees | $25 / -$17 | $29 / -$24 |
+| Closed by Jev / at the stop price | 426 / 467 | 174 / 93 |
+| Real money | $2.95 (Jev) | $6.60 ($4.27 Jev, $2.32 Claude Haiku) |
+| Time | 59 minutes, in two parts | 4 hours 22 minutes |
+
+How each ended, at the end of each 30-day stretch:
+
+| Stretch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | end |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Sim 843 | $8,722 | $7,604 | $6,482 | $4,971 | $4,216 | $3,725 | $3,177 | $2,671 | $2,359 | | | | |
+| Sim 845 | $9,848 | $9,470 | $9,403 | $9,448 | $9,100 | $9,129 | $8,844 | $8,816 | $8,586 | $8,579 | $8,357 | $8,337 | $8,073 |
+
+- Sim 843 stopped once, on day 63, when the Jev account ran out of credits, and was resumed from its
+  last save after they were added.
+- With memory the agent looked closely at about as many trades, but turned 2,291 of 2,558 down,
+  Bitcoin above all: past Bitcoin trades had mostly lost. So it paid a third of the fees.
+- This is no test of memory. The two sims cover different days and nothing ran beside sim 845
+  without memory. The measurement sims make that comparison.
+- The benchmark's 50 moments draw from sim 845. Bitcoin had no position review in its last 30 days,
+  so its 5 come from as far back as December 2024.
 
 The dataset's other free days are 9 May 2025 to 31 October 2026 (541 days). Records made there come
 after the test days, so they cannot be the memory a test starts from.
