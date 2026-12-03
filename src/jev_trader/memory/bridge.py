@@ -59,8 +59,8 @@ SERVER_SETTINGS_PATH = (
 )
 LOOKUP_TOOLS = ("search_episodes", "read_episodes", "read_track_record")
 # How long a lookup waits for the memory server: a lookup takes about 0.1 s, and a server whose
-# database stopped answering fails its lookup within about 80 s (`storage.postgres`), so its
-# own error usually arrives first.
+# database stopped answering fails its lookup within `DEAD_LINE_SECONDS` plus `CONNECT_SECONDS`
+# (80 s, `storage.postgres`), so its own error usually arrives first.
 LOOKUP_SECONDS = 120
 
 
@@ -182,16 +182,13 @@ class MemoryBridge:
     """The three lookups for one moment, over an MCP client session. A lookup the server has
     not answered after `seconds` raises `MemoryServerNotAnswering`."""
 
+    seconds: float = LOOKUP_SECONDS
+
     def __init__(
-        self,
-        session: ClientSession,
-        context: LookupContext,
-        patterns: Sequence[str],
-        seconds: float = LOOKUP_SECONDS,
+        self, session: ClientSession, context: LookupContext, patterns: Sequence[str]
     ):
         self.session = session
         self.context = context
-        self.seconds = seconds
         self.definitions = {d.name: d for d in definitions(context.job, patterns)}
 
     def _filled_in(self, name: str) -> dict:

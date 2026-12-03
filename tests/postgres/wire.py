@@ -104,25 +104,19 @@ class Line:
     def __exit__(self, *exc) -> None:
         self._closed = True
         self._listener.close()
-        with self._lock:
-            sockets = list(self._sockets)
-        for s in sockets:
-            try:
-                s.close()
-            except OSError:
-                pass
+        self.cut()
 
     def cut(self) -> None:
         """Every connection through the line drops at once, as when the database restarts; the
-        line still takes new ones."""
+        line still takes new ones until it is closed."""
         with self._lock:
             sockets, self._sockets = self._sockets, []
         for s in sockets:
             try:
                 s.shutdown(socket.SHUT_RDWR)
-                s.close()
             except OSError:
                 pass
+            s.close()
 
     def clear(self) -> None:
         """Forget the statements noted so far."""

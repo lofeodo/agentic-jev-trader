@@ -30,16 +30,16 @@ statements would land in it. So `transaction()` holds the connection for its who
 a thread outside one waits for the block to end before its own statement runs.
 
 **Time limits.** A connection the database stops answering (a restart, a dropped line) fails
-within about a minute with `DatabaseNotAnswering`, naming the database, instead of waiting
+within `DEAD_LINE_SECONDS` (about 70 seconds; about 60 on Linux) with `DatabaseNotAnswering`, naming the database, instead of waiting
 forever; the next use opens a new connection, so a server recovers on its own once the database
 is back. psycopg's own connection settings do it, sent with every connection (`TIME_LIMITS`):
 
 - logging in gives up after `CONNECT_SECONDS`;
 - TCP keepalives (small checks the computer sends along a quiet line) find a line that died
   without a sound: after 20 quiet seconds, one check every 5 seconds, the line declared dead
-  after 4 unanswered (Windows always waits for 10, so about 70 seconds there);
-- `tcp_user_timeout` (Linux only, so the cluster) gives up on a statement sent but never
-  received after 60 seconds;
+  after 4 unanswered (Windows always waits for 10 unanswered: 70 seconds);
+- `tcp_user_timeout` (Linux only, so the cluster) declares the line dead once 60 seconds pass
+  with nothing from the database, checks or statement, and so sets the time on Linux;
 - Postgres itself stops any one statement after `STATEMENT_SECONDS`, far beyond the slowest
   real one (a sim's step reads in about a second, `docs/sim-timing.md`), so only a stuck
   statement meets it. That error is Postgres's own and leaves the connection open.
@@ -63,13 +63,19 @@ DEFAULT_SSL_MODE = "require"
 # Sent with every connection (see Time limits above).
 CONNECT_SECONDS = 10
 STATEMENT_SECONDS = 600
+QUIET_SECONDS_BEFORE_CHECKS = 20
+SECONDS_BETWEEN_CHECKS = 5
+UNANSWERED_CHECKS = 4  # Windows ignores it and always waits for 10
+UNRECEIVED_SECONDS = 60
+# The longest a dead line goes unnoticed: Windows's 10 unanswered checks.
+DEAD_LINE_SECONDS = QUIET_SECONDS_BEFORE_CHECKS + 10 * SECONDS_BETWEEN_CHECKS
 TIME_LIMITS = {
     "connect_timeout": CONNECT_SECONDS,
     "keepalives": 1,
-    "keepalives_idle": 20,
-    "keepalives_interval": 5,
-    "keepalives_count": 4,
-    "tcp_user_timeout": 60_000,  # milliseconds
+    "keepalives_idle": QUIET_SECONDS_BEFORE_CHECKS,
+    "keepalives_interval": SECONDS_BETWEEN_CHECKS,
+    "keepalives_count": UNANSWERED_CHECKS,
+    "tcp_user_timeout": UNRECEIVED_SECONDS * 1000,  # milliseconds
     "options": f"-c statement_timeout={STATEMENT_SECONDS * 1000}",
 }
 
@@ -145,7 +151,7 @@ class OneConnection:
         return self._connection
 
     @contextmanager
-    def _named(self) -> Iterator[None]:
+    def _dropped_as_not_answering(self) -> Iterator[None]:
         """A connection that fails or drops inside raises `DatabaseNotAnswering`, naming the
         database; any other error (a statement Postgres refused or stopped) is raised as it
         is."""
@@ -156,27 +162,31 @@ class OneConnection:
         except psycopg.OperationalError as error:
             if self._connection is not None and not self._connection.closed:
                 raise
-            s = self._settings
+            where = self._settings
             raise DatabaseNotAnswering(
-                f"the database {s['dbname']} at {s['host']}:{s['port']} stopped "
+                f"the database {where['dbname']} at {where['host']}:{where['port']} stopped "
                 f"answering or could not be reached: {str(error).strip()}"
             ) from error
 
     @contextmanager
     def cursor(self) -> Iterator:
-        with self._lock, self._named(), self._open().cursor() as cursor:
+        with (
+            self._lock,
+            self._dropped_as_not_answering(),
+            self._open().cursor() as cursor,
+        ):
             yield cursor
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
         """All the statements inside commit together, or none of them does."""
-        with self._lock, self._named(), self._open().transaction():
+        with self._lock, self._dropped_as_not_answering(), self._open().transaction():
             yield
 
     @contextmanager
     def pipeline(self) -> Iterator[None]:
         """The statements inside go to the database together, in one round trip."""
-        with self._lock, self._named(), self._open().pipeline():
+        with self._lock, self._dropped_as_not_answering(), self._open().pipeline():
             yield
 
     @contextmanager
@@ -186,7 +196,7 @@ class OneConnection:
         fails raises its error as the block ends, and nothing of the block is kept."""
         import psycopg
 
-        with self._lock, self._named():
+        with self._lock, self._dropped_as_not_answering():
             connection = self._open()
             try:
                 with connection.pipeline(), connection.cursor() as cursor:
