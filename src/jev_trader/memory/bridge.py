@@ -19,6 +19,9 @@ Choices the spec leaves to the build:
   message names the allowed values). What the agent then does is the LLM loop's to decide.
 - A tool that fails on the server raises `MemoryToolFailed` with the server's message; whether
   it is retried or counted is the LLM loop's to decide (appendix 5, last section).
+- A lookup the server does not answer within `LOOKUP_SECONDS` raises
+  `MemoryServerNotAnswering`, which the LLM loop does not catch: the sim fails with that reason
+  and is resumed as usual.
 """
 
 import asyncio
@@ -32,8 +35,9 @@ from pathlib import Path
 from typing import Self
 
 import httpx2
-from mcp import ClientSession
+from mcp import ClientSession, MCPError
 from mcp.client.streamable_http import streamable_http_client
+from mcp.types import REQUEST_TIMEOUT
 
 from jev_trader.memory.lookups import MOST_READ, Episodes, NotAllowed, SearchResult
 from jev_trader.memory.search import (
@@ -54,10 +58,19 @@ SERVER_SETTINGS_PATH = (
     Path(__file__).resolve().parents[3] / "config" / "memory_server.toml"
 )
 LOOKUP_TOOLS = ("search_episodes", "read_episodes", "read_track_record")
+# How long a lookup waits for the memory server: a lookup takes about 0.1 s, and a server whose
+# database stopped answering fails its lookup within `DEAD_LINE_SECONDS` plus `CONNECT_SECONDS`
+# (80 s, `storage.postgres`), so its own error usually arrives first.
+LOOKUP_SECONDS = 120
 
 
 class MemoryToolFailed(RuntimeError):
     """The memory server answered a tool call with its error flag."""
+
+
+class MemoryServerNotAnswering(RuntimeError):
+    """The memory server did not answer a lookup in time. Unlike a tool that failed, this is
+    not the LLM's to work around: the sim fails with it, and can be resumed."""
 
 
 def load_wording(path: Path = WORDING_PATH) -> dict:
@@ -166,7 +179,10 @@ def _checked(definition: ToolDefinition, arguments: dict) -> dict:
 
 
 class MemoryBridge:
-    """The three lookups for one moment, over an MCP client session."""
+    """The three lookups for one moment, over an MCP client session. A lookup the server has
+    not answered after `seconds` raises `MemoryServerNotAnswering`."""
+
+    seconds: float = LOOKUP_SECONDS
 
     def __init__(
         self, session: ClientSession, context: LookupContext, patterns: Sequence[str]
@@ -196,7 +212,18 @@ class MemoryBridge:
         if name not in self.definitions:
             raise NotAllowed(f"There is no tool {name}.")
         llm = _checked(self.definitions[name], dict(arguments))
-        result = await self.session.call_tool(name, {**llm, **self._filled_in(name)})
+        try:
+            result = await self.session.call_tool(
+                name,
+                {**llm, **self._filled_in(name)},
+                read_timeout_seconds=self.seconds,
+            )
+        except MCPError as error:
+            if error.code != REQUEST_TIMEOUT:
+                raise
+            raise MemoryServerNotAnswering(
+                f"the memory server did not answer {name} within {self.seconds:g} s"
+            ) from error
         if result.is_error:
             text = " ".join(getattr(c, "text", "") for c in result.content)
             raise MemoryToolFailed(f"{name} failed: {text}")
