@@ -85,7 +85,7 @@ resource "aws_db_instance" "database" {
   identifier     = local.identifier
   engine         = "postgres"
   engine_version = "17" # the local Postgres the tests use is 17 too (infra/local-postgres)
-  instance_class = "db.t4g.small" # 2 GB: the micro (1 GB) ran out of memory under 3 to 4 sims at once (#125)
+  instance_class = "db.t4g.small" # 2 GB of working memory (RAM): the 1 GB micro ran out under 3 to 4 sims at once (ADR 0021)
   multi_az       = false
 
   allocated_storage = 20 # the least gp3 allows

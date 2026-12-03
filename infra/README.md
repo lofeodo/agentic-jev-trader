@@ -131,8 +131,8 @@ computer (the `default` profile, set up once with `aws configure sso`), so no AW
 
 Two Terraform roots, each with its state in `~/.agentic-jev-trader/rds`, outside the repo:
 
-- `terraform/rds/`: the database (Postgres 17, size `db.t4g.small`: 2 GB of memory, since the
-  1 GB `db.t4g.micro` ran out of memory under several sims at once; one zone, in Montreal
+- `terraform/rds/`: the database (Postgres 17, size `db.t4g.small`: 2 GB of working memory (RAM),
+  since the 1 GB `db.t4g.micro` ran out under 3 to 4 sims at once, ADR 0021; one zone, in Montreal
   `ca-central-1`, a 20 GB encrypted disk, one day of automatic backups), the network rule
   that lets in only this computer's home internet address on the Postgres port (asked afresh on
   each run, so re-running `apply` after the address changes moves the rule), encrypted
