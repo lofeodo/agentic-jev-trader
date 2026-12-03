@@ -88,7 +88,7 @@ values change.
 
 ## How to run it again
 
-The check is free, but it needs the database on, which costs about 2.3 cents an hour: ask first,
+The check is free, but it needs the database on, which costs about 4 cents an hour: ask first,
 and stop it after.
 
 ```

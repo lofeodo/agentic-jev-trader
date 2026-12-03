@@ -50,7 +50,7 @@ NOT_MADE_YET = "not-made-yet.invalid"
 # AWS passes through other statuses on its own (a backup, a change, starting, stopping); a
 # command waits them out before acting.
 SETTLED = ("available", "stopped")
-ON = "about 2.3 cents an hour (1.8 for the database, 0.5 for its internet address)"
+ON = "about 4 cents an hour (3.5 for the database, 0.5 for its internet address)"
 
 
 class SetupError(Exception):

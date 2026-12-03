@@ -131,8 +131,9 @@ computer (the `default` profile, set up once with `aws configure sso`), so no AW
 
 Two Terraform roots, each with its state in `~/.agentic-jev-trader/rds`, outside the repo:
 
-- `terraform/rds/`: the database (Postgres 17, the smallest size `db.t4g.micro`, one zone, in
-  Montreal `ca-central-1`, a 20 GB encrypted disk, one day of automatic backups), the network rule
+- `terraform/rds/`: the database (Postgres 17, size `db.t4g.small`: 2 GB of working memory (RAM),
+  since the 1 GB `db.t4g.micro` ran out under 3 to 4 sims at once, ADR 0021; one zone, in Montreal
+  `ca-central-1`, a 20 GB encrypted disk, one day of automatic backups), the network rule
   that lets in only this computer's home internet address on the Postgres port (asked afresh on
   each run, so re-running `apply` after the address changes moves the rule), encrypted
   connections only, and a budget alarm that emails `AWS_BUDGET_EMAIL` once a month's whole AWS
@@ -152,8 +153,8 @@ them. After changing one, pass `-var=admin_password_version=2` (the admin's) or
 `-var=passwords_version=2` (a login's) to `apply`, one more than the last, or Terraform does not
 send it.
 
-What it costs: about 2.3 cents an hour while the database is on (1.8 for the database, about
-$13 a month if left on, and 0.5 for its internet address), and about $2.50 a month for its disk
+What it costs: about 4 cents an hour while the database is on (3.5 for the database, about
+$26 a month if left on, and 0.5 for its internet address), and about $2.50 a month for its disk
 even while stopped. A parked database (below) costs only
 its snapshot, cents a month for a few GB.
 
