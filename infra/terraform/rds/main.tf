@@ -2,7 +2,7 @@
 # rule that lets in only this computer's home internet address, and the budget alarm.
 # Run through infra/rds.py, never by hand: it passes the passwords from .env and knows whether the
 # database is parked (deleted and kept as a snapshot).
-# Each apply that makes the database costs money: about 2.3 cents an hour while it is on (1.8 for
+# Each apply that makes the database costs money: about 4 cents an hour while it is on (3.5 for
 # the database, 0.5 for its internet address), and about $2.50 a month for its disk even while
 # stopped.
 
@@ -85,7 +85,7 @@ resource "aws_db_instance" "database" {
   identifier     = local.identifier
   engine         = "postgres"
   engine_version = "17" # the local Postgres the tests use is 17 too (infra/local-postgres)
-  instance_class = "db.t4g.micro"
+  instance_class = "db.t4g.small" # 2 GB: the micro (1 GB) ran out of memory under 3 to 4 sims at once (#125)
   multi_az       = false
 
   allocated_storage = 20 # the least gp3 allows
