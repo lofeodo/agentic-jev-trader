@@ -1,25 +1,28 @@
 # Results: the 18 measurement sims
 
-Does the trading agent end with more money when it can look up its own past trades ("memory") than when it cannot? This page holds the answer for version 1 (spec appendix 9, section 6; appendix 10, section 15), read from the app on 2026-12-03, after the sims finished. The run itself, and what went wrong on the way, is in [#125](https://github.com/lofeodo/agentic-jev-trader/issues/125).
+Does the trading agent end with more money when it can look up its own past decisions and how they turned out ("memory", each record an *episode*) than when it cannot? This page holds the answer for version 1 (spec appendix 9, section 6; appendix 10, section 15), read from the app on 2026-12-03, after the sims finished. How the measurement sims went, and what went wrong on the way, is in [#125](https://github.com/lofeodo/agentic-jev-trader/issues/125).
 
-**In short:** memory helped in all four comparisons (two markets, two LLMs). But in the rising market every agent lost money while simply holding the five assets gained $1,775. Memory made the agent lose less, mostly by trading less, and it did not make it profitable there.
+**In short:** with $10,000 of made-up money, the agent with memory ended with more than the agent without in all four comparisons: two test periods (a falling market and a rising one) times two LLMs (the language models that pick which episodes Jev sees). But in the rising market every agent lost money, while simply holding the five assets it trades gained $1,775. With memory the agent lost less, and it traded far less, which looks like the main reason. It did not make money there.
 
 ## How it was measured
 
-Every sim replays 30 real days of prices, 15 minutes at a time, starting with $10,000 of made-up money. It trades five assets: the S&P 500 fund SPY, Apple, JPMorgan Chase, Exxon Mobil and Bitcoin.
+Every sim replays 30 real days of prices, 15 minutes at a time, starting with $10,000 of made-up money. It trades five assets: SPY (a fund that holds the 500 largest US companies, the S&P 500, so $100 in it is $100 spread over all of them), Apple, JPMorgan Chase, Exxon Mobil and Bitcoin.
 
-- **Two markets**, never added together. The falling market runs from 10 March to 8 April 2025. The rising market runs from 9 April to 8 May 2025.
+- **Two test periods**, never added together. The falling market runs from 10 March to 8 April 2025. The rising market runs from 9 April to 8 May 2025.
 - **Three repeats** of each market. Jev (the model that decides the trades) answers the same question a little differently each time, so the same days end differently. Repeating them shows how much of a result is that wobble.
-- **Three sims side by side** in each repeat: with memory using Claude Haiku as the LLM that picks which past trades to show Jev, with memory using GLM Flash, and without memory (Jev alone). That makes 2 markets x 3 repeats x 3 sims = 18 sims.
+- **Three sims side by side** in each repeat: with memory using Claude Haiku as the LLM that picks which episodes to show Jev, with memory using GLM Flash, and without memory (Jev alone).
+- **The memory they start from**, the *base memory*, is the episodes left by two *build-up sims*: sims that only fill memory, run over the days before the test periods (sim 843, July 2023 to March 2024, then sim 845, March 2024 to March 2025). That makes 2 markets x 3 repeats x 3 sims = 18 sims.
 - **Holding the five assets** is shown beside every sim. That means buying all five on day one with the $10,000, in equal shares, and doing nothing else. It is the bar a trader has to beat.
 
 **How a verdict is read.** Take the average ending account of the 3 sims with memory, minus the average of the 3 without. Compare that gap with how far repeats typically land from their own average, the *standard deviation*, with the two groups' figures combined into one (*pooled*). Example: $10,400 against $10,150 is a $250 gap. If the repeats typically land $79 apart, the gap is bigger than the wobble: memory **helped**. A gap that far the other way means memory **hurt**. Anything in between means we **can't tell**.
 
-**The two winners per market.** The *performance winner* is the LLM whose sims with memory ended higher, by the same test. The *price winner* is the LLM that cost fewer real dollars per full evaluation or position review, with no margin either way. A full evaluation is the agent's deciding look at a possible trade; a position review is its look at a trade it already holds.
+**The two winners per market.** The *performance winner* is the LLM whose sims with memory ended higher, by the same test. The *price winner* is the LLM that cost fewer real dollars per full evaluation or position review, its thinking included, with no margin either way. A full evaluation is the agent's deciding look at a possible trade; a position review is its look at a trade it already holds.
 
 ## Verdicts and winners
 
 ![The Comparison screen: verdicts and winners per market](screenshots/results/comparison.png)
+
+The Comparison screen. In the rising market's chart the two end labels overlap; they read Claude Haiku +$1,300 and GLM Flash +$1,438.
 
 ### Falling market, 10 March to 8 April 2025
 
@@ -35,7 +38,7 @@ Holding the five assets: $10,000 became $8,779 (-$1,221).
 - **GLM Flash: memory helped.** $389 higher on average; the repeats typically land $217 apart.
 - **Performance winner: GLM Flash**, narrowly: $169 above Claude Haiku, against a $164 spread.
 - **Price winner: Claude Haiku**, $0.0025 per full evaluation or position review, against $0.0027 for GLM Flash. These are real dollars, Jev and the LLM together.
-- Seconds per full evaluation: Claude Haiku 2.8, GLM Flash 5.8.
+- Seconds per full evaluation: Claude Haiku 2.8, GLM Flash 5.8. Lookups used per full evaluation (spec appendix 9, section 6) are not recorded yet; the app says so.
 
 ### Rising market, 9 April to 8 May 2025
 
@@ -51,19 +54,20 @@ Holding the five assets: $10,000 became $11,775 (+$1,775).
 - **GLM Flash: memory helped.** $1,438 higher on average; the repeats typically land $226 apart.
 - **Performance winner: none.** GLM Flash ended $138 above Claude Haiku, inside the $144 spread.
 - **Price winner: Claude Haiku**, $0.0025 against $0.0027.
-- Seconds per full evaluation: Claude Haiku 2.7, GLM Flash 4.8.
+- Seconds per full evaluation: Claude Haiku 2.7, GLM Flash 4.8. Lookups used: not recorded yet.
 
 ## Each sim's key figures
 
 What the columns mean, with a $10,000 example:
 
+- **Ending account**: the account value at the sim's last step, open trades counted at their price then.
 - **Against holding**: the ending account minus what holding the five assets ended with. $9,932 against holding's $8,779 is +$1,153.
 - **Won**: the share of trades that made money. 4 winners out of 10 trades is 40%.
 - **Gains / losses**: all money won on winning trades divided by all money lost on losing ones (the *profit factor*). $930 won against $1,000 lost is 0.93; above 1 means the trades made money overall.
-- **Biggest drop**: the largest fall from a high point to a later low (the *maximum drawdown*). An account that reached $10,100 and later sank to $9,400 dropped -$700.
-- **Daily swing**: how much the account typically moved in a day (the standard deviation of its daily change).
-- **Sharpe**: profit per unit of swing (the *Sharpe ratio*, here per year). Above 0 means profit; above 1 is good. A sim that lost money has a negative one.
-- **Real $ spent**: what Jev and the LLM cost in real dollars.
+- **Biggest drop**: the largest fall from a high point to a later low (the *maximum drawdown*). An account that reached $10,100 and later sank to $9,400 shows -$700.
+- **Daily swing**: how much the account typically moved in a day, up or down (the standard deviation of its daily change). Days of +$150, -$150, +$150 and -$150 swing about $150.
+- **Sharpe**: how much the account gained for each unit of swing, scaled to a year (the *Sharpe ratio*). An account that gains a steady $10 a day with a $50 daily swing scores well (about 3.8); one that gains the same $10 but swings $500 scores poorly (about 0.4). Above 1 is good; a sim that lost money scores below 0.
+- **Real $ spent**: what Jev and the LLM cost in real dollars, not made-up ones. $0.53 is 53 real cents.
 
 ### Falling market
 
@@ -110,20 +114,20 @@ These figures describe; only the verdicts above decide. Averages over each group
 | Rising, without memory | 97 | 70% | 2.9 |
 | Rising, with memory (Haiku / GLM) | 22 / 22 | 0% / 0% | 0.8 / 1.0 |
 
-- **With memory, the agent almost only bet on prices falling** (*short* trades: it gains when the price drops), in both markets. Without memory it bet both ways. That suits the falling market. In the rising market it went against the trend, and it won only 18% to 38% of its trades.
-- **With memory, it traded far less**: about a quarter as many trades in the rising market, and it held each for about an hour. Fewer trades meant smaller losses. That, more than better trades, is why memory "helped" in the rising market.
-- A likely cause, not checked: the base memory was filled by the two build-up sims (843 and 845, July 2023 to March 2025), and the records it shows Jev may lean towards trades that bet on a fall. Worth a look before any change to memory.
+- **With memory, the agent almost only bet on prices falling**, in both markets. Such a bet is a *short* trade: a $1,000 short on Apple gains $50 if Apple falls 5%, and loses $50 if it rises 5%. Without memory it bet both ways. Betting on falls suits the falling market. In the rising market it went against the trend, and it won only 18% to 38% of its trades.
+- **With memory, it traded far less**: about a quarter as many trades in the rising market, and it held each for about an hour. Its trades there were no better (about as many won, and the loss per trade was a little larger), so trading less looks like the main reason it lost less. This is read off the figures, not tested.
+- A likely cause, not checked: the episodes in the base memory may lean towards bets on a fall, and memory shows Jev those. Worth a look before any change to memory.
 
 ## Limits
 
 - **The same days, replayed.** The repeats show how much Jev's answers wobble on these 60 days. They do not show whether memory would help on other days; the two markets are the only guard.
-- **Luck.** If memory did nothing at all, about 1 comparison in 7 would still read "helped" by luck. Four out of four is far more than that.
+- **Luck.** If memory did nothing at all, each comparison would still read "helped" about 1 time in 7 by luck. Four out of four is more than luck tends to give, but the four are not fully separate: in each market both LLMs are compared with the same three sims without memory, so one unlucky group without memory would make both verdicts read "helped". The two markets are the stronger sign: memory helped in both.
 - **Real costs are not subtracted.** The models' real dollars are shown beside each result, not taken out of the made-up $10,000.
 - **The default LLM stays `claude-haiku-5-5`** until the developer changes it. GLM Flash did slightly better (clearly so only in the falling market). Claude Haiku is slightly cheaper and about twice as fast.
 
 ## What it cost
 
-Real dollars on the models, from the app's spending records: $1.59 for the three Claude Haiku sims in the falling market and $1.57 in the rising one; $1.73 and $1.69 for GLM Flash; $1.04 and $1.00 for the sims without memory (Jev alone). That is $8.62 for the 18 sims, plus $0.13 for the trial week (sim 846), against the spec's estimate of about $34 to $39. The database on AWS RDS is billed apart, by the hour.
+Real dollars on the models, from the app's spending records: $1.59 for the three Claude Haiku sims in the falling market and $1.57 in the rising one; $1.73 and $1.69 for GLM Flash; $1.04 and $1.00 for the sims without memory (Jev alone). That is $8.62 for the 18 sims, plus $0.13 for a one-week free sim with memory run first as a check (sim 846, 9 to 15 May 2025), against the spec's estimate of about $34 to $39. The database on AWS RDS is billed apart, by the hour.
 
 ## The app
 
@@ -131,10 +135,20 @@ The list of sims, each against holding the five assets:
 
 ![The list of sims, measurement sims first](screenshots/results/sims-list.png)
 
-The best sim, 852 (falling market, with memory, GLM Flash, repeat 2): its account (solid) against holding (dashed) and the other two sims of its repeat (faint):
+The best sim, 852 (falling market, with memory, GLM Flash, repeat 2): its account (solid) against holding (dashed) and the other two sims of its repeat (faint). "Replaying 9 Apr 2025, 00:00 UTC" is the moment its last step ended, midnight at the close of 8 April:
 
 ![Sim 852's page: account value against holding the five assets](screenshots/results/sim-852.png)
 
 ## Where the data is
 
-Every table was saved on the developer's computer with `python -m jev_trader.storage save` after the sims, in `saved-tables/` (gitignored). `python -m jev_trader.storage restore <file>` loads it into any Postgres with the logins, the database and pgvector, which brings the app back.
+Every table was saved on the developer's computer after the sims, as one file in `saved-tables/` (gitignored), with:
+
+```
+conda run -n agentic-jev-trader python -m jev_trader.storage save
+```
+
+Loading that file into any Postgres with the logins, the database and pgvector brings the app back:
+
+```
+conda run -n agentic-jev-trader python -m jev_trader.storage restore saved-tables/trading_agent-20261203-164544.dump
+```
