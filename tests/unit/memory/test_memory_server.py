@@ -5,6 +5,7 @@ The server's own code runs over an in-memory stand-in for the database with made
 (`conftest.py`). An episode is a stored full evaluation or position review with how it turned out.
 """
 
+import threading
 from contextlib import asynccontextmanager
 
 import pytest
@@ -12,6 +13,7 @@ import pytest
 from jev_trader.memory.bridge import (
     Connection,
     LookupContext,
+    MemoryServerNotAnswering,
     MemoryToolFailed,
     connect,
 )
@@ -309,6 +311,32 @@ def test_a_tool_that_fails_on_the_server_comes_back_flagged(memory):
     assert run(body) == (
         "search_episodes failed: Error executing tool search_episodes:"
         " ASSET_42 has no snapshot at step 500"
+    )
+
+
+def test_a_lookup_the_server_does_not_answer_in_time_fails_by_name(memory):
+    """A server stuck on its database must not freeze the sim: the lookup gives up."""
+    current(memory)
+    stuck = threading.Event()
+
+    def never_answers(*args, **kwargs):
+        stuck.wait(5)
+        raise RuntimeError("released at the end of the test")
+
+    memory.store.sim = never_answers
+
+    async def body():
+        async with bridge_to(memory.store, full_evaluation()) as bridge:
+            bridge.seconds = 0.2
+            try:
+                with pytest.raises(MemoryServerNotAnswering) as caught:
+                    await bridge.track_record("hammer", "long")
+            finally:
+                stuck.set()
+            return str(caught.value)
+
+    assert run(body) == (
+        "the memory server did not answer read_track_record within 0.2 s"
     )
 
 

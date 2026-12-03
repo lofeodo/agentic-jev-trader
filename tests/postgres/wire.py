@@ -7,6 +7,7 @@ on this computer, and the line passes every byte on, both ways. Along the way it
 - **statements**: every statement the program ran, with the values it sent, in order, read from
   Postgres's own message format (a `Parse` names a statement's text; each `Bind` runs it with
   values; a `Query` runs a text as it is);
+- **a dropped line**: `cut()` drops every connection through it, as a database restart does;
 - **a far-away database**: with `delay`, every answer from Postgres reaches the program that
   many seconds late, as from Montreal, so a program that waits for each statement's answer
   before sending the next takes one delay per statement, and one that sends them together takes
@@ -107,6 +108,18 @@ class Line:
             sockets = list(self._sockets)
         for s in sockets:
             try:
+                s.close()
+            except OSError:
+                pass
+
+    def cut(self) -> None:
+        """Every connection through the line drops at once, as when the database restarts; the
+        line still takes new ones."""
+        with self._lock:
+            sockets, self._sockets = self._sockets, []
+        for s in sockets:
+            try:
+                s.shutdown(socket.SHUT_RDWR)
                 s.close()
             except OSError:
                 pass
